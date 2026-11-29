@@ -8,7 +8,7 @@ import { ProductGrid } from './ProductGrid'
 type Section = 'Videojuegos' | 'Streaming'
 
 export function CatalogSection() {
-  const { products, user, isReseller, resellerApplicationStatus, setMessage, setModal, refreshProducts, refreshStock } = useStore()
+  const { products, refreshProducts, refreshStock } = useStore()
   const [section, setSection] = useState<Section>('Videojuegos')
   const [selectedGame, setSelectedGame] = useState<string | null>(null)
 
@@ -28,19 +28,6 @@ export function CatalogSection() {
       <div className="section-heading">
         <div>
           <h2>{section}<span className="blue-text">.</span></h2>
-          {!isReseller && user && (
-            <p style={{ fontSize: 12, color: resellerApplicationStatus === 'pending' ? '#25d366' : '#f06675' }}>
-              {resellerApplicationStatus === 'pending' ? (
-                <>Tu solicitud de revendedor está en revisión. Te avisaremos cuando se apruebe.</>
-              ) : resellerApplicationStatus === 'rejected' ? (
-                <>Tu solicitud anterior fue rechazada. Contáctanos si deseas volver a solicitar.</>
-              ) : (
-                <button type="button" onClick={() => { setMessage(''); setModal('reseller_apply') }} style={{ textDecoration: 'underline' }}>
-                  Solicita ser revendedor aquí
-                </button>
-              )}
-            </p>
-          )}
         </div>
         {selectedGame && <button className="button secondary small" onClick={() => setSelectedGame(null)}><ArrowLeft size={16} /> Volver a juegos</button>}
         <button className="button secondary small" aria-label="Actualizar catálogo" onClick={() => { void refreshProducts(); void refreshStock() }}><RefreshCw size={15} /></button>
