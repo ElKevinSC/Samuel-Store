@@ -31,7 +31,18 @@ const card = { backgroundColor: '#222', padding: 10, margin: '5px 0', borderRadi
 
 export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
   const { supabase, profiles, showToast, setMessage } = useStore()
-  const { pending, wallets, movements, topups, error, reload } = wallet
+  const { error, reload } = wallet
+  const [who, setWho] = useState<'all' | 'reseller' | 'customer'>('all')
+  const isRes = (id: string) => ['reseller', 'admin'].includes(profiles.find(p => p.id === id)?.role ?? '')
+  const pick = <T extends { user_id: string }>(rows: T[]) => who === 'all' ? rows : rows.filter(x => (who === 'reseller') === isRes(x.user_id))
+  const pending = pick(wallet.pending)
+  const wallets = pick(wallet.wallets)
+  const movements = pick(wallet.movements)
+  const topups = pick(wallet.topups)
+  const count = (w: 'reseller' | 'customer') => wallet.pending.filter(x => (w === 'reseller') === isRes(x.user_id)).length
+  const Badge = ({ id }: { id: string }) => isRes(id)
+    ? <span style={{ background: '#00a3ff', color: '#001526', fontWeight: 800, fontSize: 11, padding: '2px 8px', borderRadius: 999, marginLeft: 6 }}>REVENDEDOR</span>
+    : <span style={{ background: '#ffcc00', color: '#231a00', fontWeight: 800, fontSize: 11, padding: '2px 8px', borderRadius: 999, marginLeft: 6 }}>CLIENTE</span>
   const [amounts, setAmounts] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [adjUser, setAdjUser] = useState('')
@@ -83,10 +94,17 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
       <h3>Saldo de clientes y revendedores</h3>
       {error && <p style={{ color: '#ffcc00' }}>No se pudo leer el saldo: {error}. ¿Ya corriste el SQL 12 en Supabase?</p>}
 
+      <div role="group" aria-label="Ver saldo de" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+        {([['all', `Todos (${wallet.pending.length})`], ['reseller', `Revendedores (${count('reseller')})`], ['customer', `Clientes (${count('customer')})`]] as const).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={who === id} className={who === id ? 'button small' : 'button small secondary'} onClick={() => setWho(id)}>{label}</button>
+        ))}
+      </div>
+      <p style={{ fontSize: 12, opacity: 0.7 }}>El número entre paréntesis son las recargas por aprobar.</p>
+
       <h4 style={{ marginTop: 10 }}>Recargas por aprobar ({pending.length})</h4>
       {pending.map(t => (
         <div key={t.id} style={card}>
-          <p><strong>{nameOf(t.user_id)}</strong> quiere recargar <strong style={{ color: '#31d6ff' }}>{money(t.amount)}</strong></p>
+          <p><strong>{nameOf(t.user_id)}</strong><Badge id={t.user_id} /> quiere recargar <strong style={{ color: '#31d6ff' }}>{money(t.amount)}</strong></p>
           <p>NC: {t.reference_nc} · Depósito: {fmtDate(t.deposit_date)} · Enviada: {fmtDate(gtDate(t.created_at))}</p>
           <p>Saldo actual: {money(balanceOf(t.user_id))}</p>
           {t.receipt_signed_url
@@ -107,7 +125,7 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
       <div style={{ display: 'grid', gap: 4 }}>
         {wallets.filter(w => w.balance > 0).map(w => (
           <p key={w.user_id} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #333', padding: '4px 0' }}>
-            <span>{nameOf(w.user_id)}</span><strong>{money(w.balance)}</strong>
+            <span>{nameOf(w.user_id)}<Badge id={w.user_id} /></span><strong>{money(w.balance)}</strong>
           </p>
         ))}
         {wallets.every(w => w.balance <= 0) && <p>Nadie tiene saldo todavía.</p>}
