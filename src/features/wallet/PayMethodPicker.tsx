@@ -1,4 +1,4 @@
-// Elegir cómo pagar: con saldo (revendedores) o con depósito bancario.
+// Elegir cómo pagar: con saldo o con depósito bancario.
 import { useState } from 'react'
 import { money } from '@/data/catalog'
 import { useStore } from '@/store/StoreProvider'

@@ -1,19 +1,22 @@
 -- =====================================================================
--- TIENDA REAL · Archivo 12 · Saldo para revendedores
+-- TIENDA REAL · Archivo 12 · Saldo para clientes y revendedores
 --
--- · El revendedor deposita (mínimo Q50) y sube su comprobante.
+-- · Cualquier usuario registrado (cliente o revendedor) deposita
+--   (mínimo Q50) y sube su comprobante. Cada quien paga con su precio:
+--   el cliente con precio de cliente y el revendedor con el suyo.
 -- · El administrador aprueba la recarga una vez y se le suma el saldo.
 -- · Con saldo compra al instante: el streaming con inventario se entrega
 --   solo; lo demás (recargas de juegos o sin inventario) queda en
 --   pendientes YA PAGADO para entregarlo como siempre.
 -- · Las renovaciones pagadas con saldo se aplican al instante.
 -- · Si el administrador rechaza un pedido pagado con saldo, el dinero
---   regresa solo al saldo del revendedor.
+--   regresa solo a su saldo.
 -- · El saldo no es reembolsable: solo se usa en Samuel Store.
 --
 -- El saldo SOLO cambia con estas funciones: nadie puede escribirlo desde
 -- la página. No cambia create_order, create_renewal(s) ni la aprobación
--- normal de pedidos. Si algo falla, no se aplica nada. Se puede repetir.
+-- normal de pedidos. Si algo falla, no se aplica nada.
+-- Se puede correr otra vez sin perder saldos ni recargas.
 -- =====================================================================
 begin;
 
@@ -123,9 +126,7 @@ declare
 begin
   if v_uid is null then raise exception 'Debes iniciar sesión.'; end if;
   select p.role into v_role from public.profiles p where p.id = v_uid;
-  if coalesce(v_role, '') not in ('reseller', 'admin') then
-    raise exception 'El saldo es solo para revendedores.';
-  end if;
+  if v_role is null then raise exception 'Completa tu registro para usar saldo.'; end if;
   if p_amount is null or p_amount < 50 then raise exception 'La recarga mínima es de Q50.'; end if;
   if p_amount > 20000 then raise exception 'Para recargas mayores a Q20,000 escríbenos por WhatsApp.'; end if;
   if p_amount <> round(p_amount, 2) then raise exception 'Escribe el monto con máximo 2 decimales.'; end if;
@@ -293,10 +294,13 @@ declare
   v_balance numeric;
   v_delivered integer := 0;
   v_status text := 'pending';
+  v_reseller boolean;
+  v_price numeric;
 begin
   if v_uid is null then raise exception 'Debes iniciar sesión.'; end if;
   select p.role into v_role from public.profiles p where p.id = v_uid;
-  if coalesce(v_role, '') not in ('reseller', 'admin') then raise exception 'El saldo es solo para revendedores.'; end if;
+  if v_role is null then raise exception 'Completa tu registro para usar saldo.'; end if;
+  v_reseller := v_role in ('reseller', 'admin');
   if v_player = '' then raise exception 'Escribe el ID de jugador o tu WhatsApp.'; end if;
   if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'Tu carrito está vacío.'; end if;
   if jsonb_array_length(p_items) > 30 then raise exception 'Demasiados productos en un solo pedido.'; end if;
@@ -305,7 +309,7 @@ begin
   for v_line in select * from jsonb_array_elements(p_items) loop
     v_qty := coalesce((v_line->>'quantity')::integer, 0);
     if v_qty < 1 or v_qty > 50 then raise exception 'Cantidad no válida.'; end if;
-    select pr.id, pr.category, pr.contact_type, pr.reseller_price into v_prod
+    select pr.id, pr.category, pr.contact_type, pr.price, pr.reseller_price into v_prod
     from public.products pr where pr.id = (v_line->>'product_id')::uuid and pr.active = true;
     if not found then raise exception 'Uno de los productos ya no está disponible. Actualiza la página.'; end if;
     if v_contact is null then v_contact := coalesce(v_prod.contact_type, 'player_id');
@@ -313,8 +317,9 @@ begin
       raise exception 'Haz un pedido separado para cada tipo de producto.';
     end if;
     if v_prod.category <> 'Streaming' then v_all_streaming := false; end if;
-    if v_prod.reseller_price is null or v_prod.reseller_price <= 0 then raise exception 'Producto sin precio.'; end if;
-    v_total := v_total + v_prod.reseller_price * v_qty;
+    v_price := case when v_reseller then v_prod.reseller_price else v_prod.price end;
+    if v_price is null or v_price <= 0 then raise exception 'Producto sin precio.'; end if;
+    v_total := v_total + v_price * v_qty;
   end loop;
 
   if v_contact = 'whatsapp' then
@@ -332,11 +337,12 @@ begin
   for v_line in select * from jsonb_array_elements(p_items) loop
     v_qty := (v_line->>'quantity')::integer;
     select pr.* into v_prod from public.products pr where pr.id = (v_line->>'product_id')::uuid;
+    v_price := case when v_reseller then v_prod.reseller_price else v_prod.price end;
     insert into public.order_items (id, order_id, product_id, game_name, product_name, player_id, quantity,
       unit_price, line_total, category, contact_type, duration_days, created_at)
     values (gen_random_uuid(), v_order_id, v_prod.id, coalesce(v_prod.game_name, 'Otros'),
       coalesce(nullif(trim(v_prod.detail), ''), v_prod.name), left(v_player, 60), v_qty,
-      v_prod.reseller_price, v_prod.reseller_price * v_qty, v_prod.category,
+      v_price, v_price * v_qty, v_prod.category,
       coalesce(v_prod.contact_type, 'player_id'), v_prod.duration_days, now());
   end loop;
 
@@ -381,10 +387,13 @@ declare
   v_order_id uuid := gen_random_uuid();
   v_label text;
   v_balance numeric;
+  v_reseller boolean;
+  v_price numeric;
 begin
   if v_uid is null then raise exception 'Debes iniciar sesión.'; end if;
   select p.role into v_role from public.profiles p where p.id = v_uid;
-  if coalesce(v_role, '') not in ('reseller', 'admin') then raise exception 'El saldo es solo para revendedores.'; end if;
+  if v_role is null then raise exception 'Completa tu registro para usar saldo.'; end if;
+  v_reseller := v_role in ('reseller', 'admin');
 
   select array_agg(distinct x) into v_ids from unnest(coalesce(p_item_ids, '{}'::uuid[])) x where x is not null;
   if v_ids is null or cardinality(v_ids) = 0 then raise exception 'Elige al menos una cuenta para renovar.'; end if;
@@ -407,9 +416,9 @@ begin
     ) then
       raise exception '%: ya tiene una renovación en revisión.', v_label;
     end if;
-    select pr.id, pr.reseller_price into v_prod from public.products pr where pr.id = v_item.product_id and pr.active = true;
+    select pr.id, pr.price, pr.reseller_price into v_prod from public.products pr where pr.id = v_item.product_id and pr.active = true;
     if not found then raise exception '%: este servicio ya no está disponible para renovar.', v_label; end if;
-    v_total := v_total + v_prod.reseller_price;
+    v_total := v_total + case when v_reseller then v_prod.reseller_price else v_prod.price end;
     v_player := coalesce(v_player, v_item.player_id);
   end loop;
 
@@ -418,11 +427,12 @@ begin
 
   foreach v_id in array v_ids loop
     select oi.* into v_item from public.order_items oi where oi.id = v_id;
-    select pr.id, pr.duration_days, pr.reseller_price into v_prod from public.products pr where pr.id = v_item.product_id;
+    select pr.id, pr.duration_days, pr.price, pr.reseller_price into v_prod from public.products pr where pr.id = v_item.product_id;
+    v_price := case when v_reseller then v_prod.reseller_price else v_prod.price end;
     insert into public.order_items (id, order_id, product_id, game_name, product_name, player_id, quantity,
       unit_price, line_total, category, contact_type, duration_days, renewal_of, created_at)
     values (gen_random_uuid(), v_order_id, v_prod.id, v_item.game_name, v_item.product_name, v_item.player_id, 1,
-      v_prod.reseller_price, v_prod.reseller_price, 'Streaming', 'whatsapp',
+      v_price, v_price, 'Streaming', 'whatsapp',
       coalesce(v_item.duration_days, v_prod.duration_days), v_item.id, now());
   end loop;
 

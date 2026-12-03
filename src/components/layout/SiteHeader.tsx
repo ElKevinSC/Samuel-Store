@@ -27,7 +27,7 @@ export function SiteHeader() {
           <>
             <span className="login">{user.email}</span>
             {isAdmin && <button className="button small" onClick={() => scrollTo('admin-panel')}>Administrar</button>}
-            {isReseller && !isAdmin && balance !== null && (
+            {!isAdmin && balance !== null && (
               <button className="button small secondary wallet-chip" aria-label={`Mi saldo: ${money(balance)}`} onClick={() => { setMessage(''); setModal('wallet') }}>💰 {money(balance)}</button>
             )}
             {isReseller && !isAdmin && <button className="button small" onClick={() => scrollTo('reseller-panel')}>Mi negocio</button>}

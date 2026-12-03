@@ -1,5 +1,5 @@
-// Saldo de revendedores: tipos y lecturas. El saldo solo cambia con
-// funciones de la base de datos (ver Supabase/TIENDA_REAL/12_saldo_revendedores.sql).
+// Saldo de clientes y revendedores: tipos y lecturas. El saldo solo cambia con
+// funciones de la base de datos (ver Supabase/TIENDA_REAL/12_saldo.sql).
 import type { Supabase } from '@/lib/supabase'
 import { signedReceiptUrl } from '@/lib/receipts'
 import type { Order } from '@/store/types'

@@ -31,7 +31,18 @@ const card = { backgroundColor: '#222', padding: 10, margin: '5px 0', borderRadi
 
 export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
   const { supabase, profiles, showToast, setMessage } = useStore()
-  const { pending, wallets, movements, topups, error, reload } = wallet
+  const { error, reload } = wallet
+  const [who, setWho] = useState<'all' | 'reseller' | 'customer'>('all')
+  const isRes = (id: string) => ['reseller', 'admin'].includes(profiles.find(p => p.id === id)?.role ?? '')
+  const pick = <T extends { user_id: string }>(rows: T[]) => who === 'all' ? rows : rows.filter(x => (who === 'reseller') === isRes(x.user_id))
+  const pending = pick(wallet.pending)
+  const wallets = pick(wallet.wallets)
+  const movements = pick(wallet.movements)
+  const topups = pick(wallet.topups)
+  const count = (w: 'reseller' | 'customer') => wallet.pending.filter(x => (w === 'reseller') === isRes(x.user_id)).length
+  const Badge = ({ id }: { id: string }) => isRes(id)
+    ? <span style={{ background: '#00a3ff', color: '#001526', fontWeight: 800, fontSize: 11, padding: '2px 8px', borderRadius: 999, marginLeft: 6 }}>REVENDEDOR</span>
+    : <span style={{ background: '#ffcc00', color: '#231a00', fontWeight: 800, fontSize: 11, padding: '2px 8px', borderRadius: 999, marginLeft: 6 }}>CLIENTE</span>
   const [amounts, setAmounts] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [adjUser, setAdjUser] = useState('')
@@ -39,7 +50,7 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
   const [adjNote, setAdjNote] = useState('')
 
   const nameOf = (id: string) => profiles.find(p => p.id === id)?.full_name || 'Sin nombre'
-  const resellers = useMemo(() => profiles.filter(p => p.role === 'reseller').sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'es')), [profiles])
+  const people = useMemo(() => profiles.filter(p => p.role !== 'admin').sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'es')), [profiles])
   const balanceOf = (id: string) => wallets.find(w => w.user_id === id)?.balance ?? 0
   const totalBalance = wallets.reduce((t, w) => t + w.balance, 0)
 
@@ -67,7 +78,7 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
 
   async function adjust() {
     const amount = Number(adjAmount)
-    if (!adjUser) { showToast('Elige un revendedor.'); return }
+    if (!adjUser) { showToast('Elige un cliente o revendedor.'); return }
     if (!Number.isFinite(amount) || amount === 0) { showToast('Escribe el monto (negativo para restar).'); return }
     if (!adjNote.trim()) { showToast('Escribe el motivo.'); return }
     if (!window.confirm(`¿${amount > 0 ? 'Sumar' : 'Restar'} ${money(Math.abs(amount))} ${amount > 0 ? 'al' : 'del'} saldo de ${nameOf(adjUser)}?`)) return
@@ -80,13 +91,20 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
 
   return (
     <div className="admin-form" style={{ marginTop: 20 }}>
-      <h3>Saldo de revendedores</h3>
+      <h3>Saldo de clientes y revendedores</h3>
       {error && <p style={{ color: '#ffcc00' }}>No se pudo leer el saldo: {error}. ¿Ya corriste el SQL 12 en Supabase?</p>}
+
+      <div role="group" aria-label="Ver saldo de" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+        {([['all', `Todos (${wallet.pending.length})`], ['reseller', `Revendedores (${count('reseller')})`], ['customer', `Clientes (${count('customer')})`]] as const).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={who === id} className={who === id ? 'button small' : 'button small secondary'} onClick={() => setWho(id)}>{label}</button>
+        ))}
+      </div>
+      <p style={{ fontSize: 12, opacity: 0.7 }}>El número entre paréntesis son las recargas por aprobar.</p>
 
       <h4 style={{ marginTop: 10 }}>Recargas por aprobar ({pending.length})</h4>
       {pending.map(t => (
         <div key={t.id} style={card}>
-          <p><strong>{nameOf(t.user_id)}</strong> quiere recargar <strong style={{ color: '#31d6ff' }}>{money(t.amount)}</strong></p>
+          <p><strong>{nameOf(t.user_id)}</strong><Badge id={t.user_id} /> quiere recargar <strong style={{ color: '#31d6ff' }}>{money(t.amount)}</strong></p>
           <p>NC: {t.reference_nc} · Depósito: {fmtDate(t.deposit_date)} · Enviada: {fmtDate(gtDate(t.created_at))}</p>
           <p>Saldo actual: {money(balanceOf(t.user_id))}</p>
           {t.receipt_signed_url
@@ -107,7 +125,7 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
       <div style={{ display: 'grid', gap: 4 }}>
         {wallets.filter(w => w.balance > 0).map(w => (
           <p key={w.user_id} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #333', padding: '4px 0' }}>
-            <span>{nameOf(w.user_id)}</span><strong>{money(w.balance)}</strong>
+            <span>{nameOf(w.user_id)}<Badge id={w.user_id} /></span><strong>{money(w.balance)}</strong>
           </p>
         ))}
         {wallets.every(w => w.balance <= 0) && <p>Nadie tiene saldo todavía.</p>}
@@ -115,9 +133,9 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
 
       <h4 style={{ marginTop: 18 }}>Corregir un saldo</h4>
       <p style={{ fontSize: 12, opacity: 0.75 }}>Para errores o bonos. Usa un número negativo para restar. Queda registrado con el motivo.</p>
-      <select value={adjUser} onChange={e => setAdjUser(e.target.value)} aria-label="Revendedor">
-        <option value="">Elige un revendedor</option>
-        {resellers.map(p => <option key={p.id} value={p.id}>{p.full_name || p.id} · {money(balanceOf(p.id))}</option>)}
+      <select value={adjUser} onChange={e => setAdjUser(e.target.value)} aria-label="Cliente o revendedor">
+        <option value="">Elige un cliente o revendedor</option>
+        {people.map(p => <option key={p.id} value={p.id}>{p.full_name || p.id}{p.role === 'reseller' ? ' (revendedor)' : ''} · {money(balanceOf(p.id))}</option>)}
       </select>
       <input type="number" step="0.01" placeholder="Monto (ej. 25 o -25)" value={adjAmount} onChange={e => setAdjAmount(e.target.value)} />
       <input placeholder="Motivo" value={adjNote} onChange={e => setAdjNote(e.target.value)} />
