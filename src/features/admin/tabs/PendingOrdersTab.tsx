@@ -7,6 +7,7 @@ import { deliveryText } from '@/features/streaming/streaming'
 import { fmtDate } from '@/lib/dates'
 import { waLinkTo } from '@/lib/whatsapp'
 import { useStore } from '@/store/StoreProvider'
+import { isBalanceOrder } from '@/features/wallet/wallet'
 import type { Order } from '@/store/types'
 import type { AdminData } from '../useAdminData'
 import type { DeliveryDrafts } from '../useDeliveryDrafts'
@@ -28,8 +29,10 @@ export function PendingOrdersTab({ tab, data, drafts, onGoInventory }: Props) {
   const visible = pendingOrders.filter(o =>
     tab === 'pagos' || (o.order_items ?? []).some(it => it.category === (tab === 'videojuegos' ? 'Videojuegos' : 'Streaming')))
 
-  async function updateOrder(id: string, status: 'completed' | 'rejected') {
-    if (!window.confirm(status === 'completed' ? '¿Aprobar y completar este pedido?' : '¿Rechazar este pedido?')) return
+  async function updateOrder(id: string, status: 'completed' | 'rejected', paidWithBalance = false) {
+    const ask = status === 'completed' ? '¿Aprobar y completar este pedido?'
+      : paidWithBalance ? '¿Rechazar este pedido?\n\nSe pagó con saldo: el dinero regresa solo al saldo del revendedor.' : '¿Rechazar este pedido?'
+    if (!window.confirm(ask)) return
     if (!isAdmin) return
     // La base de datos no permite editar pedidos directo: se usa una función solo para admin.
     const { error } = await supabase.rpc('admin_set_order_status', { p_order_id: id, p_status: status })
@@ -65,7 +68,8 @@ export function PendingOrdersTab({ tab, data, drafts, onGoInventory }: Props) {
   /** Entrega automática: la base de datos toma cuentas del inventario. */
   async function approveWithInventory(o: Order, units: number) {
     if (!isAdmin || busyOrder) return
-    if (!window.confirm(`¿Confirmas que el pago sí llegó?\n\nSe entregarán ${units} cuenta${units === 1 ? '' : 's'} del inventario al panel del cliente y el pedido quedará completado.`)) return
+    const intro = isBalanceOrder(o) ? 'Este pedido ya está pagado con saldo.' : '¿Confirmas que el pago sí llegó?'
+    if (!window.confirm(`${intro}\n\nSe entregarán ${units} cuenta${units === 1 ? '' : 's'} del inventario al panel del cliente y el pedido quedará completado.`)) return
     setBusyOrder(o.id)
     const { data: result, error } = await supabase.rpc('approve_order_with_inventory', { p_order_id: o.id })
     setBusyOrder(null)
@@ -116,11 +120,19 @@ export function PendingOrdersTab({ tab, data, drafts, onGoInventory }: Props) {
               ) : (
                 <p><strong>ID jugador:</strong> {o.player_id}</p>
               )}
-              <p><strong>Monto:</strong> {money(Number(o.amount))} | <strong>NC:</strong> {o.reference_nc}</p>
-              <p><strong>Fecha depósito:</strong> {o.deposit_date || '—'}</p>
-              {o.receipt_signed_url ? (
-                <a href={o.receipt_signed_url} target="_blank" rel="noreferrer" style={{ color: '#00a3ff', textDecoration: 'underline' }}>Ver comprobante</a>
-              ) : <p>No se pudo crear enlace para la boleta.</p>}
+              {isBalanceOrder(o) ? (
+                <p style={{ background: '#0f2b1f', border: '1px solid #1f6b46', borderRadius: 6, padding: '6px 10px' }}>
+                  <strong>Monto:</strong> {money(Number(o.amount))} · <strong style={{ color: '#25d366' }}>💰 YA PAGADO CON SALDO</strong> (no hay comprobante que revisar)
+                </p>
+              ) : (
+                <>
+                  <p><strong>Monto:</strong> {money(Number(o.amount))} | <strong>NC:</strong> {o.reference_nc}</p>
+                  <p><strong>Fecha depósito:</strong> {o.deposit_date || '—'}</p>
+                  {o.receipt_signed_url ? (
+                    <a href={o.receipt_signed_url} target="_blank" rel="noreferrer" style={{ color: '#00a3ff', textDecoration: 'underline' }}>Ver comprobante</a>
+                  ) : <p>No se pudo crear enlace para la boleta.</p>}
+                </>
+              )}
               {renewals.map(it => {
                 const orig = it.renewal_of ? itemsById.get(it.renewal_of) : undefined
                 return (
@@ -172,7 +184,7 @@ export function PendingOrdersTab({ tab, data, drafts, onGoInventory }: Props) {
                   <>
                     {covered && (
                       <button className="button small" disabled={busyOrder === o.id} onClick={() => { void approveWithInventory(o, units) }}>
-                        {busyOrder === o.id ? 'Entregando…' : 'Aprobar pago y entregar'}
+                        {busyOrder === o.id ? 'Entregando…' : isBalanceOrder(o) ? 'Entregar del inventario' : 'Aprobar pago y entregar'}
                       </button>
                     )}
                     {covered && !manualOpen[o.id] && (
@@ -181,9 +193,9 @@ export function PendingOrdersTab({ tab, data, drafts, onGoInventory }: Props) {
                     {showManual && <button className="button small" onClick={() => { void completeDelivery(o) }}>Entregar y completar</button>}
                   </>
                 ) : (
-                  <button className="button small" onClick={() => { void updateOrder(o.id, 'completed') }}>{renewals.length > 0 ? 'Aprobar renovación' : 'Aprobar y completar'}</button>
+                  <button className="button small" onClick={() => { void updateOrder(o.id, 'completed') }}>{renewals.length > 0 ? 'Aprobar renovación' : isBalanceOrder(o) ? 'Ya lo entregué · completar' : 'Aprobar y completar'}</button>
                 )}
-                <button className="button small" onClick={() => { void updateOrder(o.id, 'rejected') }}>Rechazar</button>
+                <button className="button small" onClick={() => { void updateOrder(o.id, 'rejected', isBalanceOrder(o)) }}>{isBalanceOrder(o) ? 'Rechazar y devolver saldo' : 'Rechazar'}</button>
               </div>
             </div>
           )

@@ -106,8 +106,9 @@ export type ModalName =
   | 'reseller_apply'
   | 'checkout' | 'order_done' | 'my_orders' | 'user_orders'
   | 'my_subs' | 'renew' | 'renew_many'
+  | 'wallet'
   | 'terms' | 'legal' | 'privacy'
 
 export type AdminTab =
   | 'inicio' | 'videojuegos' | 'streaming' | 'compras' | 'inventario' | 'pagos' | 'ventas'
-  | 'revendedores' | 'productos' | 'bancos' | 'clientes'
+  | 'revendedores' | 'saldo' | 'productos' | 'bancos' | 'clientes'

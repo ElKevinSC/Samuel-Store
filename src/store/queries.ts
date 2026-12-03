@@ -70,7 +70,8 @@ export async function fetchAdminData(sb: Supabase) {
   let orders: Order[] | null = null
   if (o.data) {
     orders = await Promise.all((o.data as Order[]).map(async item => {
-      if (!item.receipt_path) return item
+      // Los pedidos pagados con saldo no tienen comprobante.
+      if (!item.receipt_path || item.reference_nc === 'SALDO') return item
       return { ...item, receipt_signed_url: await signedReceiptUrl(sb, item.receipt_path) }
     }))
   }

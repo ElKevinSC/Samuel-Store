@@ -7,6 +7,7 @@ import { StreamingConditions } from '@/features/streaming/StreamingConditions'
 import { orderStatusColor, orderStatusLabel } from '@/store/constants'
 import { useStore } from '@/store/StoreProvider'
 import type { Order } from '@/store/types'
+import { isBalanceOrder } from '@/features/wallet/wallet'
 
 function OrderLines({ o }: { o: Order }) {
   return (
@@ -27,7 +28,31 @@ function StatusLine({ status }: { status: string }) {
 }
 
 export function OrderDoneDialog() {
-  const { lastOrder, setModal } = useStore()
+  const { lastOrder, setModal, balance } = useStore()
+  if (lastOrder.paidWithBalance) {
+    const delivered = lastOrder.delivered ?? 0
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>{delivered > 0 ? '¡Listo! Ya tienes tus cuentas' : '¡Pedido pagado con saldo!'}</DialogTitle>
+          <DialogDescription>
+            {delivered > 0
+              ? `Se entregaron ${delivered} cuenta${delivered === 1 ? '' : 's'} al instante. Ya están en Mis suscripciones.`
+              : 'Tu pedido ya está pagado. Lo entregamos lo antes posible; no necesitas enviar comprobante.'}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="auth-form">
+          {balance !== null && <p>Saldo disponible: <strong>{money(balance)}</strong></p>}
+          {delivered > 0 ? (
+            <button className="button" onClick={() => setModal('my_subs')}>Ver mis cuentas</button>
+          ) : (
+            <a className="button" href={lastOrder.waLink} target="_blank" rel="noreferrer">Avisar por WhatsApp</a>
+          )}
+          <button className="button secondary small" onClick={() => setModal('my_orders')}>Ver mis pedidos</button>
+        </div>
+      </>
+    )
+  }
   return (
     <>
       <DialogHeader><DialogTitle>¡Pedido enviado!</DialogTitle><DialogDescription>Recibimos tu comprobante. Para que sea más rápido, envíanos el detalle por WhatsApp.</DialogDescription></DialogHeader>
@@ -56,7 +81,7 @@ export function MyOrdersDialog() {
             <p><strong>{orderTitle(o)}</strong></p>
             <OrderLines o={o} />
             <p>{contactLabel(o)}: <strong>{o.player_id}</strong></p>
-            <p>Total: <strong>{money(Number(o.amount))}</strong> | {new Date(o.created_at).toLocaleDateString()}</p>
+            <p>Total: <strong>{money(Number(o.amount))}</strong> | {new Date(o.created_at).toLocaleDateString()}{isBalanceOrder(o) && ' · 💰 Pagado con saldo'}</p>
             <StatusLine status={o.status} />
           </div>
         ))}

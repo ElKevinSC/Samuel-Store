@@ -4,10 +4,12 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import type { User } from '@supabase/supabase-js'
 import type { Supabase } from '@/lib/supabase'
 import { stockMap } from '@/features/streaming/streaming'
+import { fetchBalance } from '@/features/wallet/wallet'
 import * as q from './queries'
 import type { Bank, CartLine, InventoryAccount, Item, ModalName, Order, Product, Profile, StockRow } from './types'
 
-type LastOrder = { waLink: string; isStreaming: boolean }
+/** Último pedido enviado. Con saldo: si ya se entregó o quedó pagado en pendientes. */
+type LastOrder = { waLink: string; isStreaming: boolean; paidWithBalance?: boolean; delivered?: number }
 
 export type StoreValue = {
   supabase: Supabase
@@ -40,6 +42,9 @@ export type StoreValue = {
   refreshMyOrders: (uid?: string) => Promise<void>
   refreshAdmin: () => Promise<void>
   refreshStock: () => Promise<void>
+  // saldo del revendedor (null = sin saldo o función no instalada)
+  balance: number | null
+  refreshBalance: (uid?: string) => Promise<void>
   // carrito y pago
   cart: CartLine[]
   unitPrice: (p: Product) => number
@@ -84,6 +89,7 @@ export function StoreProvider({ supabase, children }: { supabase: Supabase; chil
   const [orders, setOrders] = useState<Order[]>([])
   const [allProducts, setAllProducts] = useState<Product[]>([])
   const [inventory, setInventory] = useState<InventoryAccount[] | null>(null)
+  const [balance, setBalance] = useState<number | null>(null)
 
   const [cart, setCart] = useState<CartLine[]>([])
   const [checkoutSession, setCheckoutSession] = useState(0)
@@ -122,6 +128,11 @@ export function StoreProvider({ supabase, children }: { supabase: Supabase; chil
     if (!error && data) setMyOrders(data)
   }
 
+  async function refreshBalance(uid = user?.id) {
+    if (!uid) return
+    setBalance(await fetchBalance(supabase, uid))
+  }
+
   async function refreshAdmin() {
     const r = await q.fetchAdminData(supabase)
     if (r.profiles) setProfiles(r.profiles)
@@ -150,6 +161,8 @@ export function StoreProvider({ supabase, children }: { supabase: Supabase; chil
     setIsReseller(role === 'reseller' || role === 'admin')
     setResellerApplicationStatus(data?.application_status ?? null)
     if (role === 'admin') await refreshAdmin()
+    if (role === 'reseller' || role === 'admin') void refreshBalance(current.id)
+    else setBalance(null)
     await refreshMyOrders(current.id)
   }
 
@@ -188,6 +201,7 @@ export function StoreProvider({ supabase, children }: { supabase: Supabase; chil
         setOrders([])
         setProfiles([])
         setInventory(null)
+        setBalance(null)
       }
     })
     return () => {
@@ -233,6 +247,7 @@ export function StoreProvider({ supabase, children }: { supabase: Supabase; chil
     loading, setLoading, message, setMessage, toast, showToast, modal, setModal,
     products, banks, myOrders, stock, stockByKey, profiles, orders, allProducts, inventory,
     refreshProducts, refreshMyOrders, refreshAdmin, refreshStock,
+    balance, refreshBalance,
     cart, unitPrice, cartTotal, addToCart, changeCartQuantity, clearCart: () => setCart([]),
     checkoutSession, openCheckout, lastOrder, setLastOrder,
     historyUser, setHistoryUser, renewItem, setRenewItem,
