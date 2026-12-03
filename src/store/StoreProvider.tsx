@@ -161,7 +161,7 @@ export function StoreProvider({ supabase, children }: { supabase: Supabase; chil
     setIsReseller(role === 'reseller' || role === 'admin')
     setResellerApplicationStatus(data?.application_status ?? null)
     if (role === 'admin') await refreshAdmin()
-    if (role === 'reseller' || role === 'admin') void refreshBalance(current.id)
+    if (role) void refreshBalance(current.id)
     else setBalance(null)
     await refreshMyOrders(current.id)
   }

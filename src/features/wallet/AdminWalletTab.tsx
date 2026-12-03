@@ -39,7 +39,7 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
   const [adjNote, setAdjNote] = useState('')
 
   const nameOf = (id: string) => profiles.find(p => p.id === id)?.full_name || 'Sin nombre'
-  const resellers = useMemo(() => profiles.filter(p => p.role === 'reseller').sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'es')), [profiles])
+  const people = useMemo(() => profiles.filter(p => p.role !== 'admin').sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'es')), [profiles])
   const balanceOf = (id: string) => wallets.find(w => w.user_id === id)?.balance ?? 0
   const totalBalance = wallets.reduce((t, w) => t + w.balance, 0)
 
@@ -67,7 +67,7 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
 
   async function adjust() {
     const amount = Number(adjAmount)
-    if (!adjUser) { showToast('Elige un revendedor.'); return }
+    if (!adjUser) { showToast('Elige un cliente o revendedor.'); return }
     if (!Number.isFinite(amount) || amount === 0) { showToast('Escribe el monto (negativo para restar).'); return }
     if (!adjNote.trim()) { showToast('Escribe el motivo.'); return }
     if (!window.confirm(`¿${amount > 0 ? 'Sumar' : 'Restar'} ${money(Math.abs(amount))} ${amount > 0 ? 'al' : 'del'} saldo de ${nameOf(adjUser)}?`)) return
@@ -80,7 +80,7 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
 
   return (
     <div className="admin-form" style={{ marginTop: 20 }}>
-      <h3>Saldo de revendedores</h3>
+      <h3>Saldo de clientes y revendedores</h3>
       {error && <p style={{ color: '#ffcc00' }}>No se pudo leer el saldo: {error}. ¿Ya corriste el SQL 12 en Supabase?</p>}
 
       <h4 style={{ marginTop: 10 }}>Recargas por aprobar ({pending.length})</h4>
@@ -115,9 +115,9 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
 
       <h4 style={{ marginTop: 18 }}>Corregir un saldo</h4>
       <p style={{ fontSize: 12, opacity: 0.75 }}>Para errores o bonos. Usa un número negativo para restar. Queda registrado con el motivo.</p>
-      <select value={adjUser} onChange={e => setAdjUser(e.target.value)} aria-label="Revendedor">
-        <option value="">Elige un revendedor</option>
-        {resellers.map(p => <option key={p.id} value={p.id}>{p.full_name || p.id} · {money(balanceOf(p.id))}</option>)}
+      <select value={adjUser} onChange={e => setAdjUser(e.target.value)} aria-label="Cliente o revendedor">
+        <option value="">Elige un cliente o revendedor</option>
+        {people.map(p => <option key={p.id} value={p.id}>{p.full_name || p.id}{p.role === 'reseller' ? ' (revendedor)' : ''} · {money(balanceOf(p.id))}</option>)}
       </select>
       <input type="number" step="0.01" placeholder="Monto (ej. 25 o -25)" value={adjAmount} onChange={e => setAdjAmount(e.target.value)} />
       <input placeholder="Motivo" value={adjNote} onChange={e => setAdjNote(e.target.value)} />
