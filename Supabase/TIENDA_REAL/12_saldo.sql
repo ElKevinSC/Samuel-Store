@@ -12,6 +12,8 @@
 -- · Si el administrador rechaza un pedido pagado con saldo, el dinero
 --   regresa solo a su saldo.
 -- · El saldo no es reembolsable: solo se usa en Samuel Store.
+-- · Cada pedido con saldo lleva su propia referencia (SALDO-XXXXXXXX)
+--   porque la tienda no permite repetir referencias.
 --
 -- El saldo SOLO cambia con estas funciones: nadie puede escribirlo desde
 -- la página. No cambia create_order, create_renewal(s) ni la aprobación
@@ -331,7 +333,7 @@ begin
 
   -- Pedido igual a uno normal, marcado como pagado con saldo.
   insert into public.orders (id, user_id, player_id, amount, reference_nc, deposit_date, receipt_path, status, created_at)
-  values (v_order_id, v_uid, left(v_player, 60), v_total, 'SALDO',
+  values (v_order_id, v_uid, left(v_player, 60), v_total, 'SALDO-' || upper(left(v_order_id::text, 8)),
           (now() at time zone 'America/Guatemala')::date, 'saldo', 'pending', now());
 
   for v_line in select * from jsonb_array_elements(p_items) loop
@@ -423,7 +425,7 @@ begin
   end loop;
 
   insert into public.orders (id, user_id, player_id, amount, reference_nc, deposit_date, receipt_path, status, created_at)
-  values (v_order_id, v_uid, v_player, v_total, 'SALDO', v_today, 'saldo', 'pending', now());
+  values (v_order_id, v_uid, v_player, v_total, 'SALDO-' || upper(left(v_order_id::text, 8)), v_today, 'saldo', 'pending', now());
 
   foreach v_id in array v_ids loop
     select oi.* into v_item from public.order_items oi where oi.id = v_id;
