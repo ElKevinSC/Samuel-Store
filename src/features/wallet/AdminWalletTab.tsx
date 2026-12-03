@@ -46,11 +46,12 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
   const [amounts, setAmounts] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [adjUser, setAdjUser] = useState('')
+  const [adjType, setAdjType] = useState<'reseller' | 'customer'>('reseller')
   const [adjAmount, setAdjAmount] = useState('')
   const [adjNote, setAdjNote] = useState('')
 
   const nameOf = (id: string) => profiles.find(p => p.id === id)?.full_name || 'Sin nombre'
-  const people = useMemo(() => profiles.filter(p => p.role !== 'admin').sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'es')), [profiles])
+  const people = useMemo(() => profiles.filter(p => (adjType === 'reseller' ? p.role === 'reseller' : p.role !== 'reseller' && p.role !== 'admin')).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'es')), [profiles, adjType])
   const balanceOf = (id: string) => wallets.find(w => w.user_id === id)?.balance ?? 0
   const totalBalance = wallets.reduce((t, w) => t + w.balance, 0)
 
@@ -133,9 +134,15 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
 
       <h4 style={{ marginTop: 18 }}>Corregir un saldo</h4>
       <p style={{ fontSize: 12, opacity: 0.75 }}>Para errores o bonos. Usa un número negativo para restar. Queda registrado con el motivo.</p>
-      <select value={adjUser} onChange={e => setAdjUser(e.target.value)} aria-label="Cliente o revendedor">
-        <option value="">Elige un cliente o revendedor</option>
-        {people.map(p => <option key={p.id} value={p.id}>{p.full_name || p.id}{p.role === 'reseller' ? ' (revendedor)' : ''} · {money(balanceOf(p.id))}</option>)}
+      <div role="group" aria-label="Tipo de usuario" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+        {([['reseller', '👥 Revendedores'], ['customer', '🙋 Clientes']] as const).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={adjType === id} className={adjType === id ? 'button small' : 'button small secondary'}
+            onClick={() => { setAdjType(id); setAdjUser('') }}>{label}</button>
+        ))}
+      </div>
+      <select value={adjUser} onChange={e => setAdjUser(e.target.value)} aria-label={adjType === 'reseller' ? 'Revendedor' : 'Cliente'}>
+        <option value="">{adjType === 'reseller' ? `Elige un revendedor (${people.length})` : `Elige un cliente (${people.length})`}</option>
+        {people.map(p => <option key={p.id} value={p.id}>{p.full_name || 'Sin nombre'} · {money(balanceOf(p.id))}</option>)}
       </select>
       <input type="number" step="0.01" placeholder="Monto (ej. 25 o -25)" value={adjAmount} onChange={e => setAdjAmount(e.target.value)} />
       <input placeholder="Motivo" value={adjNote} onChange={e => setAdjNote(e.target.value)} />
