@@ -12,6 +12,7 @@ import { ResellerApplyDialog } from '@/features/reseller/ResellerApplyDialog'
 import { MySubscriptionsDialog } from '@/features/streaming/MySubscriptionsDialog'
 import { RenewDialog } from '@/features/streaming/RenewDialog'
 import { RenewManyDialog } from '@/features/streaming/RenewManyDialog'
+import { WalletDialog } from '@/features/wallet/WalletDialog'
 import { useStore } from '@/store/StoreProvider'
 
 export function StoreDialogs() {
@@ -61,6 +62,7 @@ export function StoreDialogs() {
         {modal === 'my_subs' && <MySubscriptionsDialog pay={pay} />}
         {modal === 'renew' && <RenewDialog pay={pay} />}
         {modal === 'renew_many' && <RenewManyDialog pay={pay} />}
+        {modal === 'wallet' && <WalletDialog />}
       </DialogContent>
     </Dialog>
   )

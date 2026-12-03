@@ -108,7 +108,7 @@ export const Route = createRootRoute({
           areaServed: 'GT',
           contactPoint: {
             '@type': 'ContactPoint',
-            telephone: '+502-5456-0623',
+            telephone: '+502-3782-0004',
             contactType: 'customer service',
             availableLanguage: 'Spanish',
           },

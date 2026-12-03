@@ -1,6 +1,6 @@
 // "Mi negocio": panel privado del revendedor (meta mensual, suscripciones y pedidos).
 import { useMemo } from 'react'
-import { ArrowRight, RefreshCw, ShoppingCart, Tv } from 'lucide-react'
+import { ArrowRight, RefreshCw, ShoppingCart, Tv, Wallet } from 'lucide-react'
 import { money } from '@/data/catalog'
 import { useMySubscriptions } from '@/features/streaming/useMySubscriptions'
 import { ExpiringSubscriptions } from '@/features/streaming/ExpiringSubscriptions'
@@ -11,7 +11,7 @@ import { useStore } from '@/store/StoreProvider'
 const statBox = { border: '1px solid #194c6c', borderRadius: 12, padding: 12, background: '#101e2e' }
 
 export function ResellerPanel() {
-  const { user, myOrders, refreshMyOrders, setMessage, setModal } = useStore()
+  const { user, myOrders, refreshMyOrders, refreshBalance, balance, setMessage, setModal } = useStore()
   const { counts } = useMySubscriptions()
 
   // Se calcula solo desde sus propios pedidos, ya filtrados por RLS.
@@ -52,12 +52,25 @@ export function ResellerPanel() {
           <h2>Mi negocio<span className="blue-text">.</span></h2>
           <p style={{ opacity: 0.8 }}>Panel exclusivo para revendedores de Samuel Store.</p>
         </div>
-        <button type="button" className="button secondary small" onClick={() => { void refreshMyOrders() }}>
+        <button type="button" className="button secondary small" onClick={() => { void refreshMyOrders(); void refreshBalance() }}>
           <RefreshCw size={15} /> Actualizar
         </button>
       </div>
 
       <ExpiringSubscriptions variant="reseller" />
+
+      {balance !== null && (
+        <div className="admin-form wallet-card" style={{ padding: 18, marginBottom: 14 }}>
+          <div>
+            <p style={{ fontSize: 13, opacity: 0.8 }}>Mi saldo</p>
+            <strong style={{ fontSize: 30, color: '#31d6ff' }}>{money(balance)}</strong>
+            <p style={{ fontSize: 13, opacity: 0.8, marginTop: 4 }}>Recarga desde {money(50)} y compra al instante, sin subir comprobante en cada pedido. Las cuentas de streaming con inventario se entregan solas.</p>
+          </div>
+          <button type="button" className="button" onClick={() => { setMessage(''); setModal('wallet') }}>
+            <Wallet size={17} /> Recargar / ver movimientos
+          </button>
+        </div>
+      )}
 
       <div className="admin-form" style={{ padding: 18, marginBottom: 14 }}>
         <h3>Mi meta mensual · {money(RESELLER_MIN)}</h3>

@@ -97,7 +97,7 @@ export function ResellerApplyDialog({ auth }: { auth: AuthDraft }) {
       <div className="auth-form">
         <label>Nombre completo<input value={auth.fullName} onChange={e => auth.setFullName(e.target.value)} /></label>
         <label>Edad<input type="number" min="18" value={resAge} onChange={e => setResAge(e.target.value)} /></label>
-        <label>WhatsApp<input type="tel" inputMode="tel" placeholder="Ejemplo: 54560623" value={resellerWhatsapp} onChange={e => setResellerWhatsapp(e.target.value)} /></label>
+        <label>WhatsApp<input type="tel" inputMode="tel" placeholder="Ejemplo: 51234567" value={resellerWhatsapp} onChange={e => setResellerWhatsapp(e.target.value)} /></label>
         <label>Ventas estimadas al mes (Q)<input type="number" min={RESELLER_MIN} value={expectedSales} onChange={e => setExpectedSales(e.target.value)} /></label>
         <button type="button" className="button" disabled={loading} onClick={() => { void applyReseller() }}>{loading ? 'Enviando...' : 'Enviar solicitud'}</button>
         {message && <p role="status">{message}</p>}

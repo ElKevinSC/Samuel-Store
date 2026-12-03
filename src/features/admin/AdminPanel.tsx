@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react'
 import { summarizeInventory } from '@/features/inventory/inventory'
 import { InventoryTab } from '@/features/inventory/InventoryTab'
 import { STREAM_TYPE_LABEL } from '@/features/streaming/streaming'
+import { AdminWalletTab, useAdminWallet } from '@/features/wallet/AdminWalletTab'
+import { money } from '@/data/catalog'
 import { useStore } from '@/store/StoreProvider'
 import type { AdminTab } from '@/store/types'
 import { BanksTab } from './tabs/BanksTab'
@@ -19,7 +21,7 @@ import { useDeliveryDrafts } from './useDeliveryDrafts'
 const TABS: [AdminTab, string][] = [
   ['inicio', '🏠 Inicio'], ['videojuegos', '🎮 Videojuegos'], ['streaming', '📺 Streaming'],
   ['compras', '🎬 Suscripciones de clientes'], ['inventario', '🗂️ Inventario'], ['pagos', '💳 Pagos'], ['ventas', '📊 Ventas'],
-  ['revendedores', '👥 Revendedores'], ['productos', '📦 Productos'], ['bancos', '🏦 Bancos'], ['clientes', '👤 Clientes'],
+  ['revendedores', '👥 Revendedores'], ['saldo', '💰 Saldo'], ['productos', '📦 Productos'], ['bancos', '🏦 Bancos'], ['clientes', '👤 Clientes'],
 ]
 
 export function AdminPanel() {
@@ -27,15 +29,16 @@ export function AdminPanel() {
   const [adminTab, setAdminTab] = useState<AdminTab>('inicio')
   const data = useAdminData()
   const drafts = useDeliveryDrafts()
+  const wallet = useAdminWallet()
 
   const lowStock = useMemo(() => summarizeInventory(inventory ?? []).filter(s => s.available <= 2), [inventory])
   const pendingStreaming = data.pendingOrders.filter(o => (o.order_items ?? []).some(it => it.category === 'Streaming')).length
 
   const badge = (id: AdminTab) => {
-    const n = id === 'streaming' ? data.expiringSubs.length : id === 'pagos' ? data.pendingOrders.length : id === 'inventario' ? lowStock.length : 0
+    const n = id === 'streaming' ? data.expiringSubs.length : id === 'pagos' ? data.pendingOrders.length : id === 'inventario' ? lowStock.length : id === 'saldo' ? wallet.pending.length : 0
     return n > 0 ? ` (${n})` : ''
   }
-  const goTo = (id: AdminTab) => { setAdminTab(id); if (id === 'revendedores') void refreshAdmin() }
+  const goTo = (id: AdminTab) => { setAdminTab(id); if (id === 'revendedores') void refreshAdmin(); if (id === 'saldo') { void refreshAdmin(); void wallet.reload() } }
 
   return (
     <section className="section wrap" id="admin-panel" style={{ borderTop: '2px solid #00a3ff', marginTop: 50, paddingBottom: 50 }}>
@@ -65,6 +68,11 @@ export function AdminPanel() {
                 💳 {pendingStreaming} pedido{pendingStreaming === 1 ? '' : 's'} de streaming esperando que apruebes el pago
               </button>
             )}
+            {wallet.pending.length > 0 && (
+              <button type="button" className="button secondary small" style={{ justifyContent: 'flex-start' }} onClick={() => goTo('saldo')}>
+                💰 {wallet.pending.length} recarga{wallet.pending.length === 1 ? '' : 's'} de saldo por aprobar ({money(wallet.pending.reduce((t, x) => t + x.amount, 0))})
+              </button>
+            )}
             {data.expiringSubs.length > 0 && (
               <button type="button" className="button secondary small" style={{ justifyContent: 'flex-start' }} onClick={() => setAdminTab('streaming')}>
                 ⏰ {data.expiringSubs.length} cuenta{data.expiringSubs.length === 1 ? '' : 's'} vence{data.expiringSubs.length === 1 ? '' : 'n'} en 5 días o menos
@@ -87,6 +95,7 @@ export function AdminPanel() {
       {adminTab === 'inventario' && <InventoryTab data={data} />}
       {adminTab === 'ventas' && <SalesTab data={data} />}
       {adminTab === 'revendedores' && <ResellersTab data={data} />}
+      {adminTab === 'saldo' && <AdminWalletTab wallet={wallet} />}
       {adminTab === 'productos' && <ProductsTab data={data} />}
       {adminTab === 'bancos' && <BanksTab />}
       {adminTab === 'clientes' && <ClientsTab data={data} />}

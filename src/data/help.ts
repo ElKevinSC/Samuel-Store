@@ -13,5 +13,5 @@ export const FAQ_ITEMS: [string, string][] = [
   ['¿Cómo funcionan los perfiles de streaming?', 'Cuando aprobamos tu pago, los datos aparecen en Mis suscripciones con su correo, contraseña, perfil y PIN. Desde ahí puedes copiarlos o enviarlos por WhatsApp. Cada perfil es para un solo dispositivo.'],
   ['¿Puedo renovar mi streaming?', 'Sí, desde Mis suscripciones. El botón se activa de 5 a 1 días antes del vencimiento.'],
   ['¿Cómo ser revendedor?', 'Inicia sesión y toca "Solicita ser revendedor". Debes ser mayor de 18 años y estimar ventas de al menos Q200 al mes.'],
-  ['¿Cómo contacto a Samuel Store?', 'Por WhatsApp al +502 5456 0623 o en @SamuelStoreGt.'],
+  ['¿Cómo contacto a Samuel Store?', 'Por WhatsApp al +502 3782 0004 o en @SamuelStoreGt.'],
 ]

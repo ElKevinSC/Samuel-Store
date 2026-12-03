@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { LogOut, Menu, X } from 'lucide-react'
+import { money } from '@/data/catalog'
 import { useStore } from '@/store/StoreProvider'
 
 const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
 
 export function SiteHeader() {
-  const { supabase, user, isAdmin, isReseller, setModal, setMessage } = useStore()
+  const { supabase, user, isAdmin, isReseller, balance, setModal, setMessage } = useStore()
   const [menu, setMenu] = useState(false)
 
   return (
@@ -26,6 +27,9 @@ export function SiteHeader() {
           <>
             <span className="login">{user.email}</span>
             {isAdmin && <button className="button small" onClick={() => scrollTo('admin-panel')}>Administrar</button>}
+            {isReseller && !isAdmin && balance !== null && (
+              <button className="button small secondary wallet-chip" aria-label={`Mi saldo: ${money(balance)}`} onClick={() => { setMessage(''); setModal('wallet') }}>💰 {money(balance)}</button>
+            )}
             {isReseller && !isAdmin && <button className="button small" onClick={() => scrollTo('reseller-panel')}>Mi negocio</button>}
             <button className="button small" onClick={() => { void supabase.auth.signOut() }}><LogOut size={14} /> Salir</button>
           </>
