@@ -9,7 +9,7 @@ export const WALLET_MIN_TOPUP = 50
 
 /** Marca que la base de datos pone en los pedidos pagados con saldo. */
 export const BALANCE_REFERENCE = 'SALDO'
-export const isBalanceOrder = (o: Pick<Order, 'reference_nc'>) => o.reference_nc === BALANCE_REFERENCE
+export const isBalanceOrder = (o: Pick<Order, 'reference_nc'>) => (o.reference_nc ?? '').startsWith(BALANCE_REFERENCE)
 
 export type WalletTopup = {
   id: string
