@@ -49,10 +49,19 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
   const [adjType, setAdjType] = useState<'reseller' | 'customer'>('reseller')
   const [adjAmount, setAdjAmount] = useState('')
   const [adjNote, setAdjNote] = useState('')
+  const [adjQuery, setAdjQuery] = useState('')
 
   const nameOf = (id: string) => profiles.find(p => p.id === id)?.full_name || 'Sin nombre'
   const people = useMemo(() => profiles.filter(p => (adjType === 'reseller' ? p.role === 'reseller' : p.role !== 'reseller' && p.role !== 'admin')).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'es')), [profiles, adjType])
-  const balanceOf = (id: string) => wallets.find(w => w.user_id === id)?.balance ?? 0
+  const balanceOf = (id: string) => wallet.wallets.find(w => w.user_id === id)?.balance ?? 0
+  const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+  const found = useMemo(() => {
+    const q = norm(adjQuery)
+    const digits = adjQuery.replace(/\D/g, '')
+    if (!q) return []
+    return people.filter(p => norm(p.full_name || '').includes(q) || (digits.length >= 3 && (p.whatsapp || '').replace(/\D/g, '').includes(digits))).slice(0, 8)
+  }, [people, adjQuery])
+  const chosen = profiles.find(p => p.id === adjUser) ?? null
   const totalBalance = wallets.reduce((t, w) => t + w.balance, 0)
 
   async function review(t: WalletTopup, approve: boolean) {
@@ -86,7 +95,7 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
     const { error: e } = await supabase.rpc('admin_adjust_wallet', { p_user_id: adjUser, p_amount: amount, p_note: adjNote.trim() })
     if (e) { setMessage(`No se pudo ajustar: ${e.message}`); return }
     showToast('Saldo actualizado')
-    setAdjAmount(''); setAdjNote('')
+    setAdjAmount(''); setAdjNote(''); setAdjUser(''); setAdjQuery('')
     await reload()
   }
 
@@ -94,6 +103,58 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
     <div className="admin-form" style={{ marginTop: 20 }}>
       <h3>Saldo de clientes y revendedores</h3>
       {error && <p style={{ color: '#ffcc00' }}>No se pudo leer el saldo: {error}. ¿Ya corriste el SQL 12 en Supabase?</p>}
+
+      <div style={{ background: '#0c2a44', border: '1px solid #1d5a83', borderRadius: 12, padding: 14, marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <h4 style={{ margin: 0 }}>➕ Agregar o quitar saldo</h4>
+        <div role="group" aria-label="Tipo de usuario" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+          {([['reseller', '👥 Revendedores'], ['customer', '🙋 Clientes']] as const).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={adjType === id} className={adjType === id ? 'button small' : 'button small secondary'}
+              onClick={() => { setAdjType(id); setAdjUser(''); setAdjQuery('') }}>{label}</button>
+          ))}
+        </div>
+        {chosen ? (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, background: '#101823', borderRadius: 10, padding: 10 }}>
+            <span>
+              <strong>{chosen.full_name || 'Sin nombre'}</strong><Badge id={chosen.id} />
+              <span style={{ display: 'block', fontSize: 13, opacity: 0.8 }}>{chosen.whatsapp ? `WhatsApp ${chosen.whatsapp} · ` : ''}Saldo: {money(balanceOf(chosen.id))}</span>
+            </span>
+            <button type="button" className="button small secondary" style={{ whiteSpace: 'nowrap', flexShrink: 0 }} onClick={() => { setAdjUser(''); setAdjQuery('') }}>Cambiar</button>
+          </div>
+        ) : (
+          <>
+            <input type="search" autoComplete="off" aria-label={adjType === 'reseller' ? 'Buscar revendedor' : 'Buscar cliente'}
+              placeholder={adjType === 'reseller' ? `🔍 Buscar revendedor por nombre o WhatsApp (${people.length})` : `🔍 Buscar cliente por nombre (${people.length})`}
+              value={adjQuery} onChange={e => setAdjQuery(e.target.value)} />
+            {adjQuery.trim() !== '' && (
+              <div role="list" aria-label="Resultados" style={{ display: 'grid', gap: 4 }}>
+                {found.map(p => (
+                  <button key={p.id} role="listitem" type="button" onClick={() => setAdjUser(p.id)}
+                    style={{ display: 'flex', justifyContent: 'space-between', gap: 8, textAlign: 'left', padding: '10px 12px', borderRadius: 8, background: '#101823', border: '1px solid #2b3c50', color: '#fff', cursor: 'pointer' }}>
+                    <span>{p.full_name || 'Sin nombre'}{p.whatsapp ? <span style={{ display: 'block', fontSize: 12, opacity: 0.7 }}>{p.whatsapp}</span> : null}</span>
+                    <strong style={{ whiteSpace: 'nowrap' }}>{money(balanceOf(p.id))}</strong>
+                  </button>
+                ))}
+                {found.length === 0 && <p style={{ fontSize: 13, opacity: 0.8 }}>No encontré a nadie con “{adjQuery.trim()}”.</p>}
+              </div>
+            )}
+          </>
+        )}
+        {chosen && (
+          <>
+            <div role="group" aria-label="Montos rápidos" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {[25, 50, 100, 200].map(q => (
+                <button key={q} type="button" className={Number(adjAmount) === q ? 'button small' : 'button small secondary'} onClick={() => setAdjAmount(String(q))}>+{money(q)}</button>
+              ))}
+            </div>
+            <input type="number" step="0.01" placeholder="Monto (ej. 25 para sumar, -25 para quitar)" value={adjAmount} onChange={e => setAdjAmount(e.target.value)} />
+            <input placeholder="Motivo (ej. bono, error en recarga)" value={adjNote} onChange={e => setAdjNote(e.target.value)} />
+            <button className="button" onClick={() => { void adjust() }}>
+              {Number(adjAmount) < 0 ? `Quitar ${money(Math.abs(Number(adjAmount)))}` : Number(adjAmount) > 0 ? `Agregar ${money(Number(adjAmount))}` : 'Guardar'}
+            </button>
+          </>
+        )}
+        <p style={{ fontSize: 12, opacity: 0.7, margin: 0 }}>Para bonos o errores. Queda registrado con el motivo.</p>
+      </div>
 
       <div role="group" aria-label="Ver saldo de" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
         {([['all', `Todos (${wallet.pending.length})`], ['reseller', `Revendedores (${count('reseller')})`], ['customer', `Clientes (${count('customer')})`]] as const).map(([id, label]) => (
@@ -131,22 +192,6 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
         ))}
         {wallets.every(w => w.balance <= 0) && <p>Nadie tiene saldo todavía.</p>}
       </div>
-
-      <h4 style={{ marginTop: 18 }}>Corregir un saldo</h4>
-      <p style={{ fontSize: 12, opacity: 0.75 }}>Para errores o bonos. Usa un número negativo para restar. Queda registrado con el motivo.</p>
-      <div role="group" aria-label="Tipo de usuario" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-        {([['reseller', '👥 Revendedores'], ['customer', '🙋 Clientes']] as const).map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={adjType === id} className={adjType === id ? 'button small' : 'button small secondary'}
-            onClick={() => { setAdjType(id); setAdjUser('') }}>{label}</button>
-        ))}
-      </div>
-      <select value={adjUser} onChange={e => setAdjUser(e.target.value)} aria-label={adjType === 'reseller' ? 'Revendedor' : 'Cliente'}>
-        <option value="">{adjType === 'reseller' ? `Elige un revendedor (${people.length})` : `Elige un cliente (${people.length})`}</option>
-        {people.map(p => <option key={p.id} value={p.id}>{p.full_name || 'Sin nombre'} · {money(balanceOf(p.id))}</option>)}
-      </select>
-      <input type="number" step="0.01" placeholder="Monto (ej. 25 o -25)" value={adjAmount} onChange={e => setAdjAmount(e.target.value)} />
-      <input placeholder="Motivo" value={adjNote} onChange={e => setAdjNote(e.target.value)} />
-      <button className="button small" onClick={() => { void adjust() }}>Guardar ajuste</button>
 
       <h4 style={{ marginTop: 18 }}>Últimos movimientos</h4>
       <div style={{ maxHeight: '40dvh', overflowY: 'auto' }}>
