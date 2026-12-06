@@ -1,9 +1,10 @@
 -- =====================================================================
--- TIENDA REAL · Archivo 15 · Recargas de saldo sin mínimo
+-- TIENDA REAL · Archivo 15 · Saldo sin mínimo + correos en el panel
 --
--- Antes la recarga mínima era Q50. Desde ahora se puede recargar cualquier
--- cantidad (Q7, Q14...). Solo cambia esta regla; no toca saldos, recargas
--- ni pedidos. Se puede repetir.
+-- · Sin mínimo para recargar saldo (Q7, Q14...).
+-- · Para buscar por correo en 💰 Saldo: solo el administrador puede leer
+--   el correo con el que se registró cada usuario.
+-- No toca saldos, recargas ni pedidos. Se puede repetir.
 -- =====================================================================
 begin;
 
@@ -47,6 +48,17 @@ $$;
 
 revoke all on function public.request_wallet_topup(numeric, text, date, text) from public, anon;
 grant execute on function public.request_wallet_topup(numeric, text, date, text) to authenticated;
+
+-- Correo de registro de cada usuario, SOLO para el administrador.
+create or replace function public.admin_user_emails()
+returns table (id uuid, email text) language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.ss_is_admin() then raise exception 'Solo el administrador puede ver los correos.'; end if;
+  return query select u.id, u.email::text from auth.users u;
+end;
+$$;
+revoke all on function public.admin_user_emails() from public, anon;
+grant execute on function public.admin_user_emails() to authenticated;
 
 commit;
 

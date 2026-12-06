@@ -1,69 +1,54 @@
-// "Mi saldo": ver saldo, recargar con un depósito y ver movimientos.
+// "Mi saldo": ver saldo, recargar por WhatsApp y ver movimientos.
+// La recarga ya no sube comprobante a la página: el cliente deposita y manda
+// la foto por WhatsApp con sus datos; el administrador le suma el saldo en 💰 Saldo.
 import { useEffect, useState } from 'react'
+import { MessageCircle } from 'lucide-react'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { money } from '@/data/catalog'
-import { BankAccountsBox, CheckboxRow, ReceiptPicker, StickySubmit } from '@/features/checkout/PaymentFields'
 import { fmtDate, gtDate } from '@/lib/dates'
-import { receiptProblem, removeReceipt, uploadReceipt } from '@/lib/receipts'
 import { STORE_WHATSAPP } from '@/lib/whatsapp'
 import { useStore } from '@/store/StoreProvider'
-import { MOVEMENT_LABEL, TOPUP_STATUS_LABEL, WALLET_MIN_TOPUP, fetchMyWallet, type WalletMovement, type WalletTopup } from './wallet'
+import { MOVEMENT_LABEL, TOPUP_STATUS_LABEL, fetchMyWallet, type WalletMovement, type WalletTopup } from './wallet'
 
 const QUICK = [25, 50, 100, 200]
 const box = { background: '#101e2e', border: '1px solid #194c6c', borderRadius: 10, padding: 12 }
 
 export function WalletDialog() {
-  const { supabase, user, balance, refreshBalance, banks, loading, setLoading, message, setMessage, showToast } = useStore()
+  const { supabase, user, balance, refreshBalance, banks } = useStore()
   const [amount, setAmount] = useState('')
-  const [reference, setReference] = useState('')
-  const [depositDate, setDepositDate] = useState('')
-  const [receipt, setReceipt] = useState<File | null>(null)
-  const [accept, setAccept] = useState(false)
+  const [me, setMe] = useState<{ full_name: string | null; whatsapp: string | null } | null>(null)
   const [topups, setTopups] = useState<WalletTopup[]>([])
   const [movements, setMovements] = useState<WalletMovement[]>([])
-  const [sentLink, setSentLink] = useState('')
 
   async function load() {
     if (!user) return
-    const r = await fetchMyWallet(supabase, user.id)
+    const [r, prof] = await Promise.all([
+      fetchMyWallet(supabase, user.id),
+      supabase.from('profiles').select('full_name,whatsapp').eq('id', user.id).maybeSingle(),
+    ])
     setTopups(r.topups)
     setMovements(r.movements)
+    setMe((prof.data ?? null) as { full_name: string | null; whatsapp: string | null } | null)
     void refreshBalance(user.id)
   }
   useEffect(() => { void load() }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = Number(amount)
   const pending = topups.filter(t => t.status === 'pending')
-
-  async function submit() {
-    if (!user) return
-    if (!Number.isFinite(value) || value < WALLET_MIN_TOPUP) { setMessage('Escribe cuánto vas a recargar.'); return }
-    if (Math.round(value * 100) !== value * 100) { setMessage('Escribe el monto con máximo 2 decimales.'); return }
-    if (!reference.trim() || !depositDate || !receipt) { setMessage('Completa todos los campos y adjunta el comprobante.'); return }
-    if (!accept) { setMessage('Debes aceptar que el saldo no es reembolsable.'); return }
-    const problem = receiptProblem(receipt)
-    if (problem) { setMessage(problem); return }
-    setLoading(true)
-    setMessage('Subiendo comprobante...')
-    const uploaded = await uploadReceipt(supabase, user.id, receipt)
-    if ('error' in uploaded) { setLoading(false); setMessage(`Error al subir boleta: ${uploaded.error}`); return }
-    const { error } = await supabase.rpc('request_wallet_topup', {
-      p_amount: value, p_reference_nc: reference.trim(), p_deposit_date: depositDate, p_receipt_path: uploaded.path,
-    })
-    if (error) {
-      await removeReceipt(supabase, uploaded.path)
-      setLoading(false)
-      setMessage(`No se pudo enviar la recarga: ${error.message}`)
-      return
-    }
-    setLoading(false)
-    setMessage('')
-    const text = `Hola Samuel Store, envié una recarga de saldo de ${money(value)}.\nReferencia NC: ${reference.trim()}\nYa subí mi comprobante en la tienda.`
-    setSentLink(`https://wa.me/${STORE_WHATSAPP}?text=${encodeURIComponent(text)}`)
-    setAmount(''); setReference(''); setDepositDate(''); setReceipt(null); setAccept(false)
-    showToast('Recarga enviada. Se suma a tu saldo cuando la aprobemos.')
-    await load()
-  }
+  const meta = ((user as unknown as { user_metadata?: { full_name?: string } } | null)?.user_metadata ?? {})
+  const name = (me?.full_name || meta.full_name || '').trim()
+  const phone = (me?.whatsapp || '').trim()
+  const text = [
+    'Hola Samuel Store, quiero recargar saldo. 💰',
+    '',
+    `Nombre: ${name || '(sin nombre)'}`,
+    `Correo: ${user?.email ?? ''}`,
+    ...(phone ? [`WhatsApp: ${phone}`] : []),
+    value > 0 ? `Monto depositado: ${money(value)}` : 'Monto depositado: ',
+    '',
+    'Te envío la foto de mi comprobante 👇',
+  ].join('\n')
+  const waLink = `https://wa.me/${STORE_WHATSAPP}?text=${encodeURIComponent(text)}`
 
   return (
     <>
@@ -78,30 +63,39 @@ export function WalletDialog() {
           {pending.length > 0 && <p style={{ fontSize: 13, color: '#ffcc00', marginTop: 4 }}>En revisión: {money(pending.reduce((t, x) => t + x.amount, 0))}</p>}
         </div>
 
-        {sentLink && (
-          <div style={{ ...box, borderColor: '#1f6b46', background: '#0f2b1f' }}>
-            <p><strong>¡Recarga enviada!</strong> Cuando la aprobemos, el saldo aparece aquí.</p>
-            <a className="button small" style={{ marginTop: 8 }} href={sentLink} target="_blank" rel="noreferrer">Avisar por WhatsApp</a>
-          </div>
-        )}
-
         <h4 style={{ margin: '6px 0 0' }}>Recargar saldo</h4>
+        <ol style={{ margin: 0, paddingLeft: 20, fontSize: 14, display: 'grid', gap: 4 }}>
+          <li>Deposita <strong>la cantidad que quieras</strong> a una de estas cuentas.</li>
+          <li>Toca <strong>“Enviar comprobante por WhatsApp”</strong> y manda la foto de tu boleta.</li>
+          <li>Te sumamos el saldo y te avisamos por WhatsApp.</li>
+        </ol>
+        <div style={{ backgroundColor: '#003366', padding: 15, borderRadius: 8 }}>
+          <h4 style={{ margin: '0 0 10px' }}>Datos para depositar</h4>
+          {banks.length === 0 && <p>No hay cuentas bancarias disponibles.</p>}
+          {banks.map(b => (
+            <div key={b.id} style={{ marginBottom: 10 }}>
+              <p>Banco: <strong>{b.bank_name}</strong></p>
+              <p>Cuenta: <strong>{b.account_number}</strong></p>
+              <p>Titular: <strong>{b.account_holder}</strong></p>
+            </div>
+          ))}
+        </div>
+        <label>¿Cuánto depositaste? (opcional, nos ayuda a ir más rápido)
+          <input type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} placeholder="Ej. 25" />
+        </label>
         <div role="group" aria-label="Montos rápidos" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {QUICK.map(q => (
             <button key={q} type="button" className={value === q ? 'button small' : 'button small secondary'} onClick={() => setAmount(String(q))}>{money(q)}</button>
           ))}
         </div>
-        <label>Monto a recargar (cualquier cantidad)
-          <input type="number" inputMode="decimal" min={WALLET_MIN_TOPUP} step="0.01" value={amount} onChange={e => setAmount(e.target.value)} placeholder="Ej. 25" />
-        </label>
-        <BankAccountsBox banks={banks} />
-        <label>Referencia NC<input value={reference} onChange={e => setReference(e.target.value)} /></label>
-        <label>Fecha del depósito<input type="date" value={depositDate} onChange={e => setDepositDate(e.target.value)} /></label>
-        <ReceiptPicker receipt={receipt} onChange={setReceipt} />
-        <CheckboxRow checked={accept} onChange={setAccept}>Entiendo que el saldo <strong>no es reembolsable</strong> y solo se usa en productos y servicios de Samuel Store.</CheckboxRow>
-        <StickySubmit message={message} loading={loading}
-          label={value >= WALLET_MIN_TOPUP ? `Enviar recarga de ${money(value)}` : 'Enviar recarga'}
-          onClick={() => { void submit() }} />
+        <div style={{ ...box, fontSize: 13 }}>
+          <p style={{ opacity: 0.8, marginBottom: 4 }}>Se enviará con tus datos:</p>
+          <p><strong>{name || 'Sin nombre'}</strong> · {user?.email}{phone ? ` · ${phone}` : ''}</p>
+        </div>
+        <a className="button" href={waLink} target="_blank" rel="noreferrer" style={{ background: '#25d366', borderColor: '#25d366', color: '#04210f', justifyContent: 'center' }}>
+          <MessageCircle size={18} /> Enviar comprobante por WhatsApp
+        </a>
+        <p style={{ fontSize: 12, opacity: 0.7, margin: 0 }}>El saldo no es reembolsable ni transferible y solo se usa en Samuel Store.</p>
 
         {topups.length > 0 && (
           <>
@@ -138,7 +132,6 @@ export function WalletDialog() {
             ))}
           </div>
         )}
-        <p style={{ fontSize: 12, opacity: 0.7 }}>El saldo no es reembolsable ni transferible y solo se usa en Samuel Store.</p>
       </div>
     </>
   )

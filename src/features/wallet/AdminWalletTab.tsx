@@ -14,9 +14,13 @@ export function useAdminWallet() {
   const [wallets, setWallets] = useState<WalletRow[]>([])
   const [movements, setMovements] = useState<WalletMovement[]>([])
   const [error, setError] = useState('')
+  const [emails, setEmails] = useState<Record<string, string>>({})
   const reload = useCallback(async () => {
     if (!isAdmin) return
-    const r = await fetchAdminWallet(supabase)
+    const [r, e] = await Promise.all([fetchAdminWallet(supabase), supabase.rpc('admin_user_emails')])
+    if (!e.error && Array.isArray(e.data)) {
+      setEmails(Object.fromEntries((e.data as { id: string; email: string | null }[]).map(x => [x.id, x.email ?? ''])))
+    }
     setTopups(r.topups)
     setWallets(r.wallets)
     setMovements(r.movements)
@@ -24,7 +28,7 @@ export function useAdminWallet() {
   }, [supabase, isAdmin])
   useEffect(() => { void reload() }, [reload])
   const pending = useMemo(() => topups.filter(t => t.status === 'pending'), [topups])
-  return { topups, pending, wallets, movements, error, reload }
+  return { topups, pending, wallets, movements, emails, error, reload }
 }
 
 const card = { backgroundColor: '#222', padding: 10, margin: '5px 0', borderRadius: 8, display: 'flex', flexDirection: 'column' as const, gap: 6 }
@@ -39,7 +43,6 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
   const wallets = pick(wallet.wallets)
   const movements = pick(wallet.movements)
   const topups = pick(wallet.topups)
-  const count = (w: 'reseller' | 'customer') => wallet.pending.filter(x => (w === 'reseller') === isRes(x.user_id)).length
   const Badge = ({ id }: { id: string }) => isRes(id)
     ? <span style={{ background: '#00a3ff', color: '#001526', fontWeight: 800, fontSize: 11, padding: '2px 8px', borderRadius: 999, marginLeft: 6 }}>REVENDEDOR</span>
     : <span style={{ background: '#ffcc00', color: '#231a00', fontWeight: 800, fontSize: 11, padding: '2px 8px', borderRadius: 999, marginLeft: 6 }}>CLIENTE</span>
@@ -60,8 +63,8 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
     const q = norm(adjQuery)
     const digits = adjQuery.replace(/\D/g, '')
     if (!q) return []
-    return people.filter(p => norm(p.full_name || '').includes(q) || (digits.length >= 3 && (p.whatsapp || '').replace(/\D/g, '').includes(digits))).slice(0, 8)
-  }, [people, adjQuery])
+    return people.filter(p => norm(p.full_name || '').includes(q) || norm(wallet.emails[p.id] || '').includes(q) || (digits.length >= 3 && (p.whatsapp || '').replace(/\D/g, '').includes(digits))).slice(0, 8)
+  }, [people, adjQuery, wallet.emails])
   const chosen = profiles.find(p => p.id === adjUser) ?? null
   const totalBalance = wallets.reduce((t, w) => t + w.balance, 0)
 
@@ -117,6 +120,7 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, background: '#101823', borderRadius: 10, padding: 10 }}>
             <span>
               <strong>{chosen.full_name || 'Sin nombre'}</strong><Badge id={chosen.id} />
+              {wallet.emails[chosen.id] && <span style={{ display: 'block', fontSize: 13, opacity: 0.8, wordBreak: 'break-all' }}>{wallet.emails[chosen.id]}</span>}
               <span style={{ display: 'block', fontSize: 13, opacity: 0.8 }}>{chosen.whatsapp ? `WhatsApp ${chosen.whatsapp} · ` : ''}Saldo: {money(balanceOf(chosen.id))}</span>
             </span>
             <button type="button" className="button small secondary" style={{ whiteSpace: 'nowrap', flexShrink: 0 }} onClick={() => { setAdjUser(''); setAdjQuery('') }}>Cambiar</button>
@@ -124,14 +128,14 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
         ) : (
           <>
             <input type="search" autoComplete="off" aria-label={adjType === 'reseller' ? 'Buscar revendedor' : 'Buscar cliente'}
-              placeholder={adjType === 'reseller' ? `🔍 Buscar revendedor por nombre o WhatsApp (${people.length})` : `🔍 Buscar cliente por nombre (${people.length})`}
+              placeholder={adjType === 'reseller' ? `🔍 Buscar revendedor por nombre, correo o WhatsApp (${people.length})` : `🔍 Buscar cliente por nombre o correo (${people.length})`}
               value={adjQuery} onChange={e => setAdjQuery(e.target.value)} />
             {adjQuery.trim() !== '' && (
               <div role="list" aria-label="Resultados" style={{ display: 'grid', gap: 4 }}>
                 {found.map(p => (
                   <button key={p.id} role="listitem" type="button" onClick={() => setAdjUser(p.id)}
                     style={{ display: 'flex', justifyContent: 'space-between', gap: 8, textAlign: 'left', padding: '10px 12px', borderRadius: 8, background: '#101823', border: '1px solid #2b3c50', color: '#fff', cursor: 'pointer' }}>
-                    <span>{p.full_name || 'Sin nombre'}{p.whatsapp ? <span style={{ display: 'block', fontSize: 12, opacity: 0.7 }}>{p.whatsapp}</span> : null}</span>
+                    <span>{p.full_name || 'Sin nombre'}<span style={{ display: 'block', fontSize: 12, opacity: 0.7, wordBreak: 'break-all' }}>{[wallet.emails[p.id], p.whatsapp].filter(Boolean).join(' · ')}</span></span>
                     <strong style={{ whiteSpace: 'nowrap' }}>{money(balanceOf(p.id))}</strong>
                   </button>
                 ))}
@@ -166,13 +170,12 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
       </div>
 
       <div role="group" aria-label="Ver saldo de" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-        {([['all', `Todos (${wallet.pending.length})`], ['reseller', `Revendedores (${count('reseller')})`], ['customer', `Clientes (${count('customer')})`]] as const).map(([id, label]) => (
+        {([['all', 'Todos'], ['reseller', 'Revendedores'], ['customer', 'Clientes']] as const).map(([id, label]) => (
           <button key={id} type="button" aria-pressed={who === id} className={who === id ? 'button small' : 'button small secondary'} onClick={() => setWho(id)}>{label}</button>
         ))}
       </div>
-      <p style={{ fontSize: 12, opacity: 0.7 }}>El número entre paréntesis son las recargas por aprobar.</p>
-
-      <h4 style={{ marginTop: 10 }}>Recargas por aprobar ({pending.length})</h4>
+      {/* Recargas viejas enviadas con comprobante desde la página (ya no se envían nuevas). */}
+      {pending.length > 0 && <h4 style={{ marginTop: 10 }}>Recargas por aprobar ({pending.length})</h4>}
       {pending.map(t => (
         <div key={t.id} style={card}>
           <p><strong>{nameOf(t.user_id)}</strong><Badge id={t.user_id} /> quiere recargar <strong style={{ color: '#31d6ff' }}>{money(t.amount)}</strong></p>
@@ -190,7 +193,6 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
           </div>
         </div>
       ))}
-      {pending.length === 0 && <p>No hay recargas pendientes.</p>}
 
       <h4 style={{ marginTop: 18 }}>Saldos · total {money(totalBalance)}</h4>
       <div style={{ display: 'grid', gap: 4 }}>
