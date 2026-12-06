@@ -197,3 +197,32 @@
 .wallet-card .button{flex-shrink:0}
 @media(max-width:700px){.wallet-card{flex-direction:column;align-items:stretch}.wallet-card .button{width:100%}}
 @media(max-width:560px){.wallet-chip{padding:9px 8px!important;font-size:10px!important}}
+/* Confirmar compra (pago con saldo) */
+.confirm-buy{gap:12px}
+.confirm-summary{background:#0a1220;border:1px solid #1d3a55;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.confirm-name{font-size:17px;letter-spacing:.3px}
+.confirm-price{font-size:18px;white-space:nowrap}
+.confirm-after{font-size:20px;white-space:nowrap}
+.confirm-actions{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;position:sticky;bottom:0;background:#0b1320;padding:10px 0}
+.confirm-actions .button{justify-content:center;padding:15px}
+/* Tarjeta de suscripción */
+.sub-card{display:flex;flex-direction:column;gap:10px;padding:14px 0;border-bottom:1px solid #22344a}
+.sub-card.compact{padding-top:10px;border-bottom:0}
+.sub-panel{background:#0a1220;border:1px solid #1d3a55;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.sub-bar{height:8px;border-radius:99px;background:#1a2636;overflow:hidden}
+.sub-bar i{display:block;height:100%;border-radius:99px}
+.sub-rows{display:grid;grid-template-columns:1fr auto;gap:8px 12px;font-size:15px}
+.sub-rows span{opacity:.8}
+.sub-creds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sub-cred{display:flex;flex-direction:column;gap:2px;text-align:left;background:#05080e;border:1px solid #1d3a55;border-radius:10px;padding:10px 12px;color:#fff;cursor:pointer;min-width:0}
+.sub-cred span{font-size:12px;opacity:.7}
+.sub-cred strong{font-family:ui-monospace,Menlo,monospace;font-size:14px;word-break:break-all;font-weight:600}
+.sub-actions{display:flex;flex-direction:column;gap:8px}
+.sub-actions .button,.sub-templates .button{justify-content:center}
+.sub-renew{padding:14px!important;font-size:16px!important}
+.sub-renew:disabled{opacity:.45;cursor:not-allowed}
+.sub-note{font-size:12px;opacity:.75;margin:-2px 0 0;text-align:center}
+.sub-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sub-templates{display:flex;flex-direction:column;gap:10px;background:#0a1220;border:1px solid #00a3ff;border-radius:14px;padding:14px}
+.sub-templates textarea{width:100%;background:#05080e;color:#fff;border:1px solid #1d3a55;border-radius:10px;padding:12px;font:inherit;font-size:14px;resize:vertical}
+.sub-two .button{white-space:normal;line-height:1.2}
