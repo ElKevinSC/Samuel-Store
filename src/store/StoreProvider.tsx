@@ -1,6 +1,6 @@
 // Estado compartido de la tienda: sesión, rol, catálogo, pedidos, carrito,
 // diálogo abierto y avisos. Las secciones leen y actualizan desde aquí con useStore().
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
 import type { Supabase } from '@/lib/supabase'
 import { stockMap } from '@/features/streaming/streaming'
@@ -166,30 +166,8 @@ export function StoreProvider({ supabase, children }: { supabase: Supabase; chil
     await refreshMyOrders(current.id)
   }
 
-  // Enlaces directos desde los correos: samuelstore.online/?ir=renovar (o suscripciones, pedidos, saldo).
-  // Si no hay sesión, primero se pide entrar y después se abre la sección.
-  const goAfterLogin = useRef<ModalName | null>(null)
-
   useEffect(() => {
     let alive = true
-    const destinos: Record<string, ModalName> = {
-      renovar: 'renew_many', suscripciones: 'my_subs', cuentas: 'my_subs', pedidos: 'my_orders', saldo: 'wallet',
-    }
-    const params = new URLSearchParams(window.location.search)
-    const ir = params.get('ir')
-    if (ir) {
-      goAfterLogin.current = destinos[ir.toLowerCase()] ?? null
-      params.delete('ir')
-      const rest = params.toString()
-      window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash)
-    }
-    const openPending = () => {
-      const dest = goAfterLogin.current
-      if (!dest) return
-      goAfterLogin.current = null
-      setMessage('')
-      setModal(dest)
-    }
     void refreshProducts()
     void refreshBanks()
     void refreshStock()
@@ -208,21 +186,13 @@ export function StoreProvider({ supabase, children }: { supabase: Supabase; chil
         setMessage('El enlace de recuperación venció o no es válido. Solicita uno nuevo.')
         setModal('forgot')
       }
-      if (current) {
-        await loadUserRole(current)
-        if (alive && !recoveryRequested) openPending()
-      } else if (goAfterLogin.current && !recoveryRequested) {
-        setMessage('Inicia sesión para continuar.')
-        setModal('login')
-      }
+      if (current) await loadUserRole(current)
     })
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       const current = session?.user ?? null
       if (event === 'PASSWORD_RECOVERY') { setMessage(''); setModal('new_password') }
       setUser(current)
-      if (current) window.setTimeout(() => {
-        void loadUserRole(current).then(() => { if (event === 'SIGNED_IN' && alive) openPending() })
-      }, 0)
+      if (current) window.setTimeout(() => { void loadUserRole(current) }, 0)
       else {
         setIsAdmin(false)
         setIsReseller(false)
