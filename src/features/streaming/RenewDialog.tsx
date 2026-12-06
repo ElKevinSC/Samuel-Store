@@ -12,14 +12,15 @@ export function RenewDialog({ pay }: { pay: PaymentDraft }) {
   const { supabase, user, renewItem, setRenewItem, products, unitPrice, banks, loading, setLoading, message, setMessage, setModal, showToast, refreshMyOrders, balance, refreshBalance } = useStore()
   const renewProduct = renewItem ? products.find(pr => pr.id === renewItem.product_id) ?? null : null
   const renewPrice = renewProduct ? unitPrice(renewProduct) : 0
-  const [method, setMethod] = usePayMethod(renewPrice)
+  const [method] = usePayMethod(renewPrice)
   if (!renewItem) return null
   const withBalance = balance !== null && method === 'balance'
+  const short = withBalance && (balance ?? 0) < renewPrice
 
   async function renewWithBalance() {
     if (!user || !renewItem || !renewProduct) { setMessage('Este servicio ya no está disponible para renovar.'); return }
     if (!pay.acceptTerms || !pay.acceptService) { setMessage('Debes aceptar los términos y las condiciones del servicio.'); return }
-    if ((balance ?? 0) < renewPrice) { setMessage('Tu saldo no alcanza. Recarga saldo o paga con depósito.'); return }
+    if ((balance ?? 0) < renewPrice) { setMessage('Tu saldo no alcanza. Toca «Recargar saldo» para continuar.'); return }
     if (!window.confirm(`¿Renovar por ${money(renewPrice)} con tu saldo?`)) return
     setLoading(true)
     setMessage('Renovando con saldo...')
@@ -98,8 +99,8 @@ export function RenewDialog({ pay }: { pay: PaymentDraft }) {
       <div className="auth-form">
         <p>Vence el {fmtDate(renewItem.valid_until)}. La renovación suma {renewItem.duration_days ?? renewProduct?.duration_days ?? 30} días.</p>
         <p><strong>{withBalance ? 'Total a pagar' : 'Total a depositar'}: {money(renewPrice)}</strong></p>
-        <PayMethodPicker method={method} onChange={m => { setMethod(m); setMessage('') }} total={renewPrice} />
-        {withBalance ? (
+        <PayMethodPicker total={renewPrice} />
+        {short ? null : withBalance ? (
           <p style={{ fontSize: 13, background: '#0f2b1f', border: '1px solid #1f6b46', borderRadius: 8, padding: 10 }}>
             Los días se suman al instante, sin esperar aprobación.
           </p>
@@ -114,7 +115,7 @@ export function RenewDialog({ pay }: { pay: PaymentDraft }) {
         <StreamingConditions />
         <CheckboxRow checked={pay.acceptService} onChange={pay.setAcceptService}>Leí y acepto las condiciones del servicio</CheckboxRow>
         <CheckboxRow checked={pay.acceptTerms} onChange={pay.setAcceptTerms}>Acepto los términos y condiciones</CheckboxRow>
-        <StickySubmit message={message} loading={loading} label={withBalance ? `Renovar con saldo · ${money(renewPrice)}` : 'Enviar renovación'} onClick={() => { void submitRenewal() }} />
+        <StickySubmit message={message} loading={loading} label={short ? 'Recargar saldo para renovar' : withBalance ? `Renovar con saldo · ${money(renewPrice)}` : 'Enviar renovación'} onClick={() => { if (short) { setMessage(''); setModal('wallet') } else void submitRenewal() }} />
       </div>
     </>
   )

@@ -41,15 +41,16 @@ export function RenewManyDialog({ pay }: { pay: PaymentDraft }) {
   const [unchecked, setUnchecked] = useState<Set<string>>(() => new Set())
   const chosen = renewable.filter(r => !unchecked.has(r.item.id))
   const total = chosen.reduce((t, r) => t + r.price, 0)
-  const [method, setMethod] = usePayMethod(renewable.reduce((t, r) => t + r.price, 0))
+  const [method] = usePayMethod(renewable.reduce((t, r) => t + r.price, 0))
   const withBalance = balance !== null && method === 'balance'
+  const short = withBalance && chosen.length > 0 && (balance ?? 0) < total
 
   /** Con saldo la renovación se aplica al instante (sin comprobante). */
   async function renewWithBalance() {
     if (!user) return
     if (chosen.length === 0) { setMessage('Elige al menos una cuenta para renovar.'); return }
     if (!pay.acceptTerms || !pay.acceptService) { setMessage('Debes aceptar los términos y las condiciones del servicio.'); return }
-    if ((balance ?? 0) < total) { setMessage('Tu saldo no alcanza. Recarga saldo o paga con depósito.'); return }
+    if ((balance ?? 0) < total) { setMessage('Tu saldo no alcanza. Toca «Recargar saldo» para continuar.'); return }
     if (!window.confirm(`¿Renovar ${chosen.length} cuenta${chosen.length === 1 ? '' : 's'} por ${money(total)} con tu saldo?`)) return
     setLoading(true)
     setMessage('Renovando con saldo...')
@@ -151,8 +152,8 @@ export function RenewManyDialog({ pay }: { pay: PaymentDraft }) {
             </div>
             <p style={{ fontSize: 13, opacity: 0.8 }}>Cada cuenta suma los días de su plan a partir de su fecha de vencimiento actual.</p>
             <p style={{ fontSize: 18 }}><strong>{withBalance ? 'Total a pagar' : 'Total a depositar'}: {money(total)}</strong></p>
-            <PayMethodPicker method={method} onChange={m => { setMethod(m); setMessage('') }} total={total} />
-            {withBalance ? (
+            <PayMethodPicker total={total} />
+            {short ? null : withBalance ? (
               <p style={{ fontSize: 13, background: '#0f2b1f', border: '1px solid #1f6b46', borderRadius: 8, padding: 10 }}>
                 Los días se suman al instante, sin esperar aprobación. Saldo después de pagar: {money(Math.max(0, (balance ?? 0) - total))}.
               </p>
@@ -168,8 +169,8 @@ export function RenewManyDialog({ pay }: { pay: PaymentDraft }) {
             <CheckboxRow checked={pay.acceptService} onChange={pay.setAcceptService}>Leí y acepto las condiciones del servicio</CheckboxRow>
             <CheckboxRow checked={pay.acceptTerms} onChange={pay.setAcceptTerms}>Acepto los términos y condiciones</CheckboxRow>
             <StickySubmit message={message} loading={loading}
-              label={!chosen.length ? 'Elige al menos una cuenta' : withBalance ? `Renovar ${chosen.length} con saldo · ${money(total)}` : `Enviar renovación (${chosen.length}) · ${money(total)}`}
-              onClick={() => { void submit() }} />
+              label={!chosen.length ? 'Elige al menos una cuenta' : short ? 'Recargar saldo para renovar' : withBalance ? `Renovar ${chosen.length} con saldo · ${money(total)}` : `Enviar renovación (${chosen.length}) · ${money(total)}`}
+              onClick={() => { if (short) { setMessage(''); setModal('wallet') } else void submit() }} />
           </>
         )}
         <button type="button" className="button secondary small" onClick={() => { setMessage(''); setModal('my_subs') }}>← Volver a Mis suscripciones</button>

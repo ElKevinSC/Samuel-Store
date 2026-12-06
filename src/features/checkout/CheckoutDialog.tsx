@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { money } from '@/data/catalog'
 import { StreamingConditions } from '@/features/streaming/StreamingConditions'
@@ -13,8 +14,26 @@ export function CheckoutDialog({ pay }: { pay: PaymentDraft }) {
   const { supabase, user, cart, unitPrice, cartTotal, banks, loading, setLoading, message, setMessage, setModal } = s
   const cartContact = cart[0]?.product.contact_type ?? 'player_id'
   const cartIsStreaming = cart[0]?.product.category === 'Streaming'
-  const [method, setMethod] = usePayMethod(cartTotal)
+  const [method] = usePayMethod(cartTotal)
   const withBalance = s.balance !== null && method === 'balance'
+  const short = withBalance && (s.balance ?? 0) < cartTotal
+  // Datos opcionales del cliente final (streaming) y WhatsApp guardado en el perfil.
+  const [endName, setEndName] = useState('')
+  const [endPhone, setEndPhone] = useState('')
+  const [myWa, setMyWa] = useState('')
+  const [accept, setAccept] = useState(false)
+  const [showConditions, setShowConditions] = useState(false)
+  useEffect(() => {
+    if (!user) return
+    void supabase.from('profiles').select('whatsapp').eq('id', user.id).maybeSingle()
+      .then(({ data }) => setMyWa(String((data as { whatsapp?: string | null } | null)?.whatsapp ?? '')))
+  }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Al abrir, limpiar avisos viejos (p. ej. "El carrito está listo.").
+  useEffect(() => { setMessage('') }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const validWa = (v: string) => { const d = v.replace(/\D/g, ''); return d.length === 8 || (d.length >= 10 && d.length <= 15) }
+  /** A qué WhatsApp va el pedido: el del cliente, el del perfil o el que escriba. */
+  const contactWa = validWa(endPhone) ? endPhone : validWa(myWa) ? myWa : pay.playerId
+  const needOwnWa = cartContact === 'whatsapp' && !validWa(endPhone) && !validWa(myWa)
 
   /** Datos que se piden con cualquier forma de pago. */
   function commonProblem(): string | null {
@@ -39,14 +58,16 @@ export function CheckoutDialog({ pay }: { pay: PaymentDraft }) {
   /** Pago con saldo: no hay comprobante; el streaming con inventario se entrega al instante. */
   async function payWithBalance() {
     if (!user || cart.length === 0) { setMessage('Inicia sesión y agrega paquetes al carrito.'); return }
-    const problem = commonProblem()
-    if (problem) { setMessage(problem); return }
-    if ((s.balance ?? 0) < cartTotal) { setMessage('Tu saldo no alcanza. Recarga saldo o paga con depósito.'); return }
-    if (!window.confirm(`¿Pagar ${money(cartTotal)} con tu saldo?\n\nEl saldo no es reembolsable.`)) return
+    const contact = cartContact === 'whatsapp' ? contactWa : pay.playerId
+    if (!contact.trim()) { setMessage(cartContact === 'whatsapp' ? 'Escribe tu número de WhatsApp.' : 'Escribe el ID de jugador.'); return }
+    if (cartContact === 'whatsapp' && !validWa(contact)) { setMessage('Escribe un número de WhatsApp válido.'); return }
+    if (endPhone.trim() && !validWa(endPhone)) { setMessage('El WhatsApp de tu cliente no es válido.'); return }
+    if (!accept) { setMessage('Debes aceptar los términos y las condiciones del servicio.'); return }
+    if ((s.balance ?? 0) < cartTotal) { setMessage('Tu saldo no alcanza. Toca «Recargar saldo» para continuar.'); return }
     setLoading(true)
     setMessage('Pagando con saldo...')
     const { data, error } = await supabase.rpc('pay_order_with_balance', {
-      p_player_id: pay.playerId.trim(),
+      p_player_id: contact.trim(),
       p_items: cart.map(item => ({ product_id: item.product.id, quantity: item.quantity })),
     })
     setLoading(false)
@@ -57,7 +78,13 @@ export function CheckoutDialog({ pay }: { pay: PaymentDraft }) {
     }
     const r = (data ?? {}) as { order_id?: string; delivered?: number; status?: string }
     const delivered = r.status === 'completed' ? Number(r.delivered ?? 0) : 0
-    const text = orderText(r.order_id, 'Pagado con saldo.')
+    // Guardar para quién es (nombre y WhatsApp del cliente final) en cada cuenta.
+    if (cartIsStreaming && r.order_id && (endName.trim() || endPhone.trim())) {
+      const { data: its } = await supabase.from('order_items').select('id').eq('order_id', r.order_id)
+      await Promise.all(((its ?? []) as { id: string }[]).map(it => supabase.rpc('set_end_customer', { p_item_id: it.id, p_name: endName, p_phone: endPhone })))
+    }
+    setEndName(''); setEndPhone(''); setAccept(false)
+    const text = orderText(r.order_id, 'Pagado con saldo.').replace(`: ${pay.playerId.trim()}`, `: ${contact.trim()}`)
     s.setLastOrder({ waLink: `https://wa.me/${STORE_WHATSAPP}?text=${encodeURIComponent(text)}`, isStreaming: cartIsStreaming, paidWithBalance: true, delivered })
     setMessage('')
     setModal('order_done')
@@ -120,6 +147,66 @@ export function CheckoutDialog({ pay }: { pay: PaymentDraft }) {
     pay.reset()
   }
 
+  if (withBalance) {
+    const bal = s.balance ?? 0
+    const after = Math.round((bal - cartTotal) * 100) / 100
+    const row = { display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline' } as const
+    return (
+      <>
+        <DialogHeader><DialogTitle>Confirmar compra</DialogTitle><DialogDescription>Se paga con tu saldo. No necesitas comprobante.</DialogDescription></DialogHeader>
+        <div className="auth-form confirm-buy">
+          <div className="confirm-summary">
+            {cart.map(item => (
+              <div key={item.product.id} style={row}>
+                <strong className="confirm-name">{item.quantity > 1 ? `${item.quantity} × ` : ''}{(item.product.detail || item.product.name).toUpperCase()}</strong>
+                <strong className="confirm-price">{money(unitPrice(item.product) * item.quantity)}</strong>
+              </div>
+            ))}
+            {cart.length > 1 && <div style={{ ...row, borderTop: '1px solid #25415a', paddingTop: 8 }}><span>Total</span><strong>{money(cartTotal)}</strong></div>}
+            <div style={{ ...row, opacity: 0.8 }}><span>Tu saldo</span><span>{money(bal)}</span></div>
+            <div style={row}><strong>Saldo después</strong><strong className="confirm-after" style={{ color: after < 0 ? '#ff6b6b' : '#25d366' }}>{after < 0 ? `-${money(-after)}` : money(after)}</strong></div>
+          </div>
+
+          <p style={{ fontSize: 14, opacity: 0.85, margin: 0 }}>
+            {cartIsStreaming ? 'Recibirás tus datos de acceso al instante en Mis suscripciones.' : 'Tu pedido queda pagado y te lo recargamos lo antes posible.'}
+          </p>
+
+          {cartIsStreaming ? (
+            <>
+              <p style={{ fontSize: 14, opacity: 0.85, margin: '4px 0 0' }}>Datos de tu cliente (opcional, los puedes editar después)</p>
+              <input aria-label="Nombre del cliente" placeholder="Nombre del cliente" value={endName} onChange={e => setEndName(e.target.value)} />
+              <input aria-label="Número de WhatsApp del cliente" type="tel" inputMode="tel" placeholder="Número de WhatsApp del cliente" value={endPhone} onChange={e => setEndPhone(e.target.value)} />
+              {needOwnWa && (
+                <label>Tu número de WhatsApp
+                  <input value={pay.playerId} inputMode="tel" onChange={e => pay.setPlayerId(e.target.value)} placeholder="Ej. 50212345678" />
+                </label>
+              )}
+            </>
+          ) : (
+            <label>{cartContact === 'whatsapp' ? 'Tu número de WhatsApp' : 'ID de jugador'}
+              <input value={pay.playerId} inputMode={cartContact === 'whatsapp' ? 'tel' : undefined} onChange={e => pay.setPlayerId(e.target.value)} placeholder={cartContact === 'whatsapp' ? 'Ej. 50212345678' : 'Ej. 12345678'} />
+            </label>
+          )}
+
+          <CheckboxRow checked={accept} onChange={v => { setAccept(v); pay.setAcceptTerms(v); pay.setAcceptService(v) }}>
+            Acepto los <button type="button" onClick={() => setModal('terms')} style={{ textDecoration: 'underline' }}>términos</button>
+            {cartIsStreaming && <> y las <button type="button" onClick={() => setShowConditions(v => !v)} style={{ textDecoration: 'underline' }}>condiciones del servicio</button></>}
+          </CheckboxRow>
+          {showConditions && cartIsStreaming && <StreamingConditions />}
+
+          {short && <p style={{ color: '#ff6b6b', fontSize: 17, margin: 0 }}>Te faltan {money(-after)} de saldo.</p>}
+          {message && <p role="status" style={{ color: '#00a3ff', margin: 0 }}>{message}</p>}
+          <div className="confirm-actions">
+            <button type="button" className="button secondary" onClick={() => { setMessage(''); setModal(null) }}>Cancelar</button>
+            {short
+              ? <button type="button" className="button" onClick={() => { setMessage(''); setModal('wallet') }}>Recargar saldo</button>
+              : <button type="button" className="button" disabled={loading} onClick={() => { void payWithBalance() }}>{loading ? 'Pagando…' : 'Confirmar compra'}</button>}
+          </div>
+        </div>
+      </>
+    )
+  }
+
   return (
     <>
       <DialogHeader><DialogTitle>Completar pedido</DialogTitle><DialogDescription>{withBalance ? 'Se descuenta de tu saldo. No necesitas comprobante.' : 'Deposita el monto y adjunta tu comprobante.'}</DialogDescription></DialogHeader>
@@ -132,10 +219,10 @@ export function CheckoutDialog({ pay }: { pay: PaymentDraft }) {
           ))}
           <p><strong>{withBalance ? 'Total a pagar' : 'Total a depositar'}: {money(cartTotal)}</strong></p>
         </div>
-        <PayMethodPicker method={method} onChange={m => { setMethod(m); setMessage('') }} total={cartTotal} />
+        <PayMethodPicker total={cartTotal} />
         <label>{cartContact === 'whatsapp' ? 'Tu número de WhatsApp' : 'ID de jugador'}<input value={pay.playerId} inputMode={cartContact === 'whatsapp' ? 'tel' : undefined} onChange={e => pay.setPlayerId(e.target.value)} placeholder={cartContact === 'whatsapp' ? 'Ej. 50212345678' : 'Ej. 12345678'} /></label>
         {cartContact === 'whatsapp' && <p style={{ fontSize: 12, opacity: 0.8 }}>Por este número te enviaremos tu pedido. Escríbelo con código de país (Guatemala: 502).</p>}
-        {withBalance ? (
+        {short ? null : withBalance ? (
           <p style={{ fontSize: 13, background: '#0f2b1f', border: '1px solid #1f6b46', borderRadius: 8, padding: 10 }}>
             {cartIsStreaming
               ? 'Si hay cuentas disponibles, aparecen al instante en Mis suscripciones. Si no, tu pedido queda pagado y te las entregamos lo antes posible.'
@@ -160,7 +247,7 @@ export function CheckoutDialog({ pay }: { pay: PaymentDraft }) {
         <CheckboxRow checked={pay.acceptTerms} onChange={pay.setAcceptTerms}>
           Acepto los <button type="button" onClick={() => setModal('terms')} style={{ textDecoration: 'underline' }}>términos y condiciones</button>
         </CheckboxRow>
-        <StickySubmit message={message} loading={loading} label={withBalance ? `Pagar ${money(cartTotal)} con saldo` : 'Confirmar pedido'} onClick={() => { void submitOrder() }} />
+        <StickySubmit message={message} loading={loading} label={short ? 'Recargar saldo para pagar' : withBalance ? `Pagar ${money(cartTotal)} con saldo` : 'Confirmar pedido'} onClick={() => { if (short) { setMessage(''); setModal('wallet') } else void submitOrder() }} />
       </div>
     </>
   )

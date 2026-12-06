@@ -14,9 +14,13 @@ export function useAdminWallet() {
   const [wallets, setWallets] = useState<WalletRow[]>([])
   const [movements, setMovements] = useState<WalletMovement[]>([])
   const [error, setError] = useState('')
+  const [emails, setEmails] = useState<Record<string, string>>({})
   const reload = useCallback(async () => {
     if (!isAdmin) return
-    const r = await fetchAdminWallet(supabase)
+    const [r, e] = await Promise.all([fetchAdminWallet(supabase), supabase.rpc('admin_user_emails')])
+    if (!e.error && Array.isArray(e.data)) {
+      setEmails(Object.fromEntries((e.data as { id: string; email: string | null }[]).map(x => [x.id, x.email ?? ''])))
+    }
     setTopups(r.topups)
     setWallets(r.wallets)
     setMovements(r.movements)
@@ -24,7 +28,7 @@ export function useAdminWallet() {
   }, [supabase, isAdmin])
   useEffect(() => { void reload() }, [reload])
   const pending = useMemo(() => topups.filter(t => t.status === 'pending'), [topups])
-  return { topups, pending, wallets, movements, error, reload }
+  return { topups, pending, wallets, movements, emails, error, reload }
 }
 
 const card = { backgroundColor: '#222', padding: 10, margin: '5px 0', borderRadius: 8, display: 'flex', flexDirection: 'column' as const, gap: 6 }
@@ -39,7 +43,6 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
   const wallets = pick(wallet.wallets)
   const movements = pick(wallet.movements)
   const topups = pick(wallet.topups)
-  const count = (w: 'reseller' | 'customer') => wallet.pending.filter(x => (w === 'reseller') === isRes(x.user_id)).length
   const Badge = ({ id }: { id: string }) => isRes(id)
     ? <span style={{ background: '#00a3ff', color: '#001526', fontWeight: 800, fontSize: 11, padding: '2px 8px', borderRadius: 999, marginLeft: 6 }}>REVENDEDOR</span>
     : <span style={{ background: '#ffcc00', color: '#231a00', fontWeight: 800, fontSize: 11, padding: '2px 8px', borderRadius: 999, marginLeft: 6 }}>CLIENTE</span>
@@ -50,6 +53,7 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
   const [adjAmount, setAdjAmount] = useState('')
   const [adjNote, setAdjNote] = useState('')
   const [adjQuery, setAdjQuery] = useState('')
+  const [adjMode, setAdjMode] = useState<'add' | 'remove'>('add')
 
   const nameOf = (id: string) => profiles.find(p => p.id === id)?.full_name || 'Sin nombre'
   const people = useMemo(() => profiles.filter(p => (adjType === 'reseller' ? p.role === 'reseller' : p.role !== 'reseller' && p.role !== 'admin')).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'es')), [profiles, adjType])
@@ -59,8 +63,8 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
     const q = norm(adjQuery)
     const digits = adjQuery.replace(/\D/g, '')
     if (!q) return []
-    return people.filter(p => norm(p.full_name || '').includes(q) || (digits.length >= 3 && (p.whatsapp || '').replace(/\D/g, '').includes(digits))).slice(0, 8)
-  }, [people, adjQuery])
+    return people.filter(p => norm(p.full_name || '').includes(q) || norm(wallet.emails[p.id] || '').includes(q) || (digits.length >= 3 && (p.whatsapp || '').replace(/\D/g, '').includes(digits))).slice(0, 8)
+  }, [people, adjQuery, wallet.emails])
   const chosen = profiles.find(p => p.id === adjUser) ?? null
   const totalBalance = wallets.reduce((t, w) => t + w.balance, 0)
 
@@ -87,15 +91,15 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
   }
 
   async function adjust() {
-    const amount = Number(adjAmount)
+    const amount = Math.abs(Number(adjAmount)) * (adjMode === 'remove' ? -1 : 1)
     if (!adjUser) { showToast('Elige un cliente o revendedor.'); return }
-    if (!Number.isFinite(amount) || amount === 0) { showToast('Escribe el monto (negativo para restar).'); return }
+    if (!Number.isFinite(amount) || amount === 0) { showToast('Escribe el monto.'); return }
     if (!adjNote.trim()) { showToast('Escribe el motivo.'); return }
     if (!window.confirm(`¿${amount > 0 ? 'Sumar' : 'Restar'} ${money(Math.abs(amount))} ${amount > 0 ? 'al' : 'del'} saldo de ${nameOf(adjUser)}?`)) return
     const { error: e } = await supabase.rpc('admin_adjust_wallet', { p_user_id: adjUser, p_amount: amount, p_note: adjNote.trim() })
     if (e) { setMessage(`No se pudo ajustar: ${e.message}`); return }
     showToast('Saldo actualizado')
-    setAdjAmount(''); setAdjNote(''); setAdjUser(''); setAdjQuery('')
+    setAdjAmount(''); setAdjNote(''); setAdjUser(''); setAdjQuery(''); setAdjMode('add')
     await reload()
   }
 
@@ -116,6 +120,7 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, background: '#101823', borderRadius: 10, padding: 10 }}>
             <span>
               <strong>{chosen.full_name || 'Sin nombre'}</strong><Badge id={chosen.id} />
+              {wallet.emails[chosen.id] && <span style={{ display: 'block', fontSize: 13, opacity: 0.8, wordBreak: 'break-all' }}>{wallet.emails[chosen.id]}</span>}
               <span style={{ display: 'block', fontSize: 13, opacity: 0.8 }}>{chosen.whatsapp ? `WhatsApp ${chosen.whatsapp} · ` : ''}Saldo: {money(balanceOf(chosen.id))}</span>
             </span>
             <button type="button" className="button small secondary" style={{ whiteSpace: 'nowrap', flexShrink: 0 }} onClick={() => { setAdjUser(''); setAdjQuery('') }}>Cambiar</button>
@@ -123,14 +128,14 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
         ) : (
           <>
             <input type="search" autoComplete="off" aria-label={adjType === 'reseller' ? 'Buscar revendedor' : 'Buscar cliente'}
-              placeholder={adjType === 'reseller' ? `🔍 Buscar revendedor por nombre o WhatsApp (${people.length})` : `🔍 Buscar cliente por nombre (${people.length})`}
+              placeholder={adjType === 'reseller' ? `🔍 Buscar revendedor por nombre, correo o WhatsApp (${people.length})` : `🔍 Buscar cliente por nombre o correo (${people.length})`}
               value={adjQuery} onChange={e => setAdjQuery(e.target.value)} />
             {adjQuery.trim() !== '' && (
               <div role="list" aria-label="Resultados" style={{ display: 'grid', gap: 4 }}>
                 {found.map(p => (
                   <button key={p.id} role="listitem" type="button" onClick={() => setAdjUser(p.id)}
                     style={{ display: 'flex', justifyContent: 'space-between', gap: 8, textAlign: 'left', padding: '10px 12px', borderRadius: 8, background: '#101823', border: '1px solid #2b3c50', color: '#fff', cursor: 'pointer' }}>
-                    <span>{p.full_name || 'Sin nombre'}{p.whatsapp ? <span style={{ display: 'block', fontSize: 12, opacity: 0.7 }}>{p.whatsapp}</span> : null}</span>
+                    <span>{p.full_name || 'Sin nombre'}<span style={{ display: 'block', fontSize: 12, opacity: 0.7, wordBreak: 'break-all' }}>{[wallet.emails[p.id], p.whatsapp].filter(Boolean).join(' · ')}</span></span>
                     <strong style={{ whiteSpace: 'nowrap' }}>{money(balanceOf(p.id))}</strong>
                   </button>
                 ))}
@@ -141,15 +146,23 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
         )}
         {chosen && (
           <>
+            <div role="group" aria-label="Agregar o quitar" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              <button type="button" aria-pressed={adjMode === 'add'} className={adjMode === 'add' ? 'button small' : 'button small secondary'} onClick={() => setAdjMode('add')}>➕ Agregar</button>
+              <button type="button" aria-pressed={adjMode === 'remove'} className={adjMode === 'remove' ? 'button small' : 'button small secondary'}
+                style={adjMode === 'remove' ? { background: '#d9534f', borderColor: '#d9534f' } : undefined} onClick={() => setAdjMode('remove')}>➖ Quitar</button>
+            </div>
             <div role="group" aria-label="Montos rápidos" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {[25, 50, 100, 200].map(q => (
-                <button key={q} type="button" className={Number(adjAmount) === q ? 'button small' : 'button small secondary'} onClick={() => setAdjAmount(String(q))}>+{money(q)}</button>
+                <button key={q} type="button" className={Math.abs(Number(adjAmount)) === q ? 'button small' : 'button small secondary'} onClick={() => setAdjAmount(String(q))}>{adjMode === 'remove' ? '−' : '+'}{money(q)}</button>
               ))}
+              {adjMode === 'remove' && chosen && balanceOf(chosen.id) > 0 && (
+                <button type="button" className="button small secondary" onClick={() => setAdjAmount(String(balanceOf(chosen.id)))}>Todo ({money(balanceOf(chosen.id))})</button>
+              )}
             </div>
-            <input type="number" step="0.01" placeholder="Monto (ej. 25 para sumar, -25 para quitar)" value={adjAmount} onChange={e => setAdjAmount(e.target.value)} />
+            <input type="number" inputMode="decimal" min="0" step="0.01" placeholder={adjMode === 'remove' ? 'Monto a quitar' : 'Monto a agregar'} value={adjAmount} onChange={e => setAdjAmount(e.target.value.replace('-', ''))} />
             <input placeholder="Motivo (ej. bono, error en recarga)" value={adjNote} onChange={e => setAdjNote(e.target.value)} />
-            <button className="button" onClick={() => { void adjust() }}>
-              {Number(adjAmount) < 0 ? `Quitar ${money(Math.abs(Number(adjAmount)))}` : Number(adjAmount) > 0 ? `Agregar ${money(Number(adjAmount))}` : 'Guardar'}
+            <button className="button" style={adjMode === 'remove' ? { background: '#d9534f', borderColor: '#d9534f' } : undefined} onClick={() => { void adjust() }}>
+              {Number(adjAmount) > 0 ? `${adjMode === 'remove' ? 'Quitar' : 'Agregar'} ${money(Math.abs(Number(adjAmount)))}` : adjMode === 'remove' ? 'Quitar saldo' : 'Agregar saldo'}
             </button>
           </>
         )}
@@ -157,13 +170,12 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
       </div>
 
       <div role="group" aria-label="Ver saldo de" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-        {([['all', `Todos (${wallet.pending.length})`], ['reseller', `Revendedores (${count('reseller')})`], ['customer', `Clientes (${count('customer')})`]] as const).map(([id, label]) => (
+        {([['all', 'Todos'], ['reseller', 'Revendedores'], ['customer', 'Clientes']] as const).map(([id, label]) => (
           <button key={id} type="button" aria-pressed={who === id} className={who === id ? 'button small' : 'button small secondary'} onClick={() => setWho(id)}>{label}</button>
         ))}
       </div>
-      <p style={{ fontSize: 12, opacity: 0.7 }}>El número entre paréntesis son las recargas por aprobar.</p>
-
-      <h4 style={{ marginTop: 10 }}>Recargas por aprobar ({pending.length})</h4>
+      {/* Recargas viejas enviadas con comprobante desde la página (ya no se envían nuevas). */}
+      {pending.length > 0 && <h4 style={{ marginTop: 10 }}>Recargas por aprobar ({pending.length})</h4>}
       {pending.map(t => (
         <div key={t.id} style={card}>
           <p><strong>{nameOf(t.user_id)}</strong><Badge id={t.user_id} /> quiere recargar <strong style={{ color: '#31d6ff' }}>{money(t.amount)}</strong></p>
@@ -181,7 +193,6 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
           </div>
         </div>
       ))}
-      {pending.length === 0 && <p>No hay recargas pendientes.</p>}
 
       <h4 style={{ marginTop: 18 }}>Saldos · total {money(totalBalance)}</h4>
       <div style={{ display: 'grid', gap: 4 }}>

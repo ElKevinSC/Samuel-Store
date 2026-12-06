@@ -64,7 +64,7 @@ export function ResellerPanel() {
           <div>
             <p style={{ fontSize: 13, opacity: 0.8 }}>Mi saldo</p>
             <strong style={{ fontSize: 30, color: '#31d6ff' }}>{money(balance)}</strong>
-            <p style={{ fontSize: 13, opacity: 0.8, marginTop: 4 }}>Recarga desde {money(50)} y compra al instante, sin subir comprobante en cada pedido. Las cuentas de streaming con inventario se entregan solas.</p>
+            <p style={{ fontSize: 13, opacity: 0.8, marginTop: 4 }}>Recarga la cantidad que quieras y compra al instante, sin subir comprobante en cada pedido. Las cuentas de streaming con inventario se entregan solas.</p>
           </div>
           <button type="button" className="button" onClick={() => { setMessage(''); setModal('wallet') }}>
             <Wallet size={17} /> Recargar / ver movimientos

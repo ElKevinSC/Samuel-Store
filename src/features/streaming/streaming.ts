@@ -52,6 +52,24 @@ export function deliveryText(game: string, d: Delivery): string {
   return `*${game} - ${d.profile}*\n\n📩 Correo: ${d.email}\n🔑 Contraseña: ${d.password}\n👥 Perfil: ${d.profile}\n🚨 Pin: ${d.pin || '—'}\n\nVálido hasta ${fmtDate(d.valid_until)}`
 }
 
+/** Condiciones del servicio en texto, para copiar o mandar por WhatsApp. */
+export const CONDITIONS_TEXT = `*CONDICIONES DEL SERVICIO*
+*PERFILES DE STREAMING*
+
+*1. PERFIL = 1 DISPOSITIVO*
+El perfil es de uso personal y exclusivo. No puede utilizarse en otros dispositivos, aunque sea en diferentes horarios.
+
+*2. RESPETA LA CONFIGURACIÓN ASIGNADA*
+No está permitido agregar, eliminar o modificar perfiles, contraseñas o PIN.
+
+*3. RENOVACIÓN DEL SERVICIO*
+Para renovar su servicio, debe realizar el pago antes de llegar a la fecha de vencimiento.
+
+*4. IMPORTANTE*
+El incumplimiento de estas condiciones ocasionará la cancelación inmediata del servicio, sin reposición ni devolución de dinero.
+
+Gracias por respetar las condiciones y hacer un uso adecuado del servicio.`
+
 /** Recordatorio de vencimiento que el distribuidor envía a su cliente. */
 export function reminderText(it: Item): string {
   const name = it.end_customer_name?.trim()

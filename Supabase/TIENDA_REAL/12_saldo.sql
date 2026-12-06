@@ -2,7 +2,7 @@
 -- TIENDA REAL · Archivo 12 · Saldo para clientes y revendedores
 --
 -- · Cualquier usuario registrado (cliente o revendedor) deposita
---   (mínimo Q50) y sube su comprobante. Cada quien paga con su precio:
+--   (cualquier cantidad) y sube su comprobante. Cada quien paga con su precio:
 --   el cliente con precio de cliente y el revendedor con el suyo.
 -- · El administrador aprueba la recarga una vez y se le suma el saldo.
 -- · Con saldo compra al instante: el streaming con inventario se entrega
@@ -129,7 +129,7 @@ begin
   if v_uid is null then raise exception 'Debes iniciar sesión.'; end if;
   select p.role into v_role from public.profiles p where p.id = v_uid;
   if v_role is null then raise exception 'Completa tu registro para usar saldo.'; end if;
-  if p_amount is null or p_amount < 50 then raise exception 'La recarga mínima es de Q50.'; end if;
+  if p_amount is null or p_amount <= 0 then raise exception 'Escribe cuánto vas a recargar.'; end if;
   if p_amount > 20000 then raise exception 'Para recargas mayores a Q20,000 escríbenos por WhatsApp.'; end if;
   if p_amount <> round(p_amount, 2) then raise exception 'Escribe el monto con máximo 2 decimales.'; end if;
   if coalesce(trim(p_reference_nc), '') = '' or p_deposit_date is null or coalesce(p_receipt_path, '') = '' then
