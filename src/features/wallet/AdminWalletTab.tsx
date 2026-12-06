@@ -50,6 +50,7 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
   const [adjAmount, setAdjAmount] = useState('')
   const [adjNote, setAdjNote] = useState('')
   const [adjQuery, setAdjQuery] = useState('')
+  const [adjMode, setAdjMode] = useState<'add' | 'remove'>('add')
 
   const nameOf = (id: string) => profiles.find(p => p.id === id)?.full_name || 'Sin nombre'
   const people = useMemo(() => profiles.filter(p => (adjType === 'reseller' ? p.role === 'reseller' : p.role !== 'reseller' && p.role !== 'admin')).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'es')), [profiles, adjType])
@@ -87,15 +88,15 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
   }
 
   async function adjust() {
-    const amount = Number(adjAmount)
+    const amount = Math.abs(Number(adjAmount)) * (adjMode === 'remove' ? -1 : 1)
     if (!adjUser) { showToast('Elige un cliente o revendedor.'); return }
-    if (!Number.isFinite(amount) || amount === 0) { showToast('Escribe el monto (negativo para restar).'); return }
+    if (!Number.isFinite(amount) || amount === 0) { showToast('Escribe el monto.'); return }
     if (!adjNote.trim()) { showToast('Escribe el motivo.'); return }
     if (!window.confirm(`¿${amount > 0 ? 'Sumar' : 'Restar'} ${money(Math.abs(amount))} ${amount > 0 ? 'al' : 'del'} saldo de ${nameOf(adjUser)}?`)) return
     const { error: e } = await supabase.rpc('admin_adjust_wallet', { p_user_id: adjUser, p_amount: amount, p_note: adjNote.trim() })
     if (e) { setMessage(`No se pudo ajustar: ${e.message}`); return }
     showToast('Saldo actualizado')
-    setAdjAmount(''); setAdjNote(''); setAdjUser(''); setAdjQuery('')
+    setAdjAmount(''); setAdjNote(''); setAdjUser(''); setAdjQuery(''); setAdjMode('add')
     await reload()
   }
 
@@ -141,15 +142,23 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
         )}
         {chosen && (
           <>
+            <div role="group" aria-label="Agregar o quitar" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              <button type="button" aria-pressed={adjMode === 'add'} className={adjMode === 'add' ? 'button small' : 'button small secondary'} onClick={() => setAdjMode('add')}>➕ Agregar</button>
+              <button type="button" aria-pressed={adjMode === 'remove'} className={adjMode === 'remove' ? 'button small' : 'button small secondary'}
+                style={adjMode === 'remove' ? { background: '#d9534f', borderColor: '#d9534f' } : undefined} onClick={() => setAdjMode('remove')}>➖ Quitar</button>
+            </div>
             <div role="group" aria-label="Montos rápidos" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {[25, 50, 100, 200].map(q => (
-                <button key={q} type="button" className={Number(adjAmount) === q ? 'button small' : 'button small secondary'} onClick={() => setAdjAmount(String(q))}>+{money(q)}</button>
+                <button key={q} type="button" className={Math.abs(Number(adjAmount)) === q ? 'button small' : 'button small secondary'} onClick={() => setAdjAmount(String(q))}>{adjMode === 'remove' ? '−' : '+'}{money(q)}</button>
               ))}
+              {adjMode === 'remove' && chosen && balanceOf(chosen.id) > 0 && (
+                <button type="button" className="button small secondary" onClick={() => setAdjAmount(String(balanceOf(chosen.id)))}>Todo ({money(balanceOf(chosen.id))})</button>
+              )}
             </div>
-            <input type="number" step="0.01" placeholder="Monto (ej. 25 para sumar, -25 para quitar)" value={adjAmount} onChange={e => setAdjAmount(e.target.value)} />
+            <input type="number" inputMode="decimal" min="0" step="0.01" placeholder={adjMode === 'remove' ? 'Monto a quitar' : 'Monto a agregar'} value={adjAmount} onChange={e => setAdjAmount(e.target.value.replace('-', ''))} />
             <input placeholder="Motivo (ej. bono, error en recarga)" value={adjNote} onChange={e => setAdjNote(e.target.value)} />
-            <button className="button" onClick={() => { void adjust() }}>
-              {Number(adjAmount) < 0 ? `Quitar ${money(Math.abs(Number(adjAmount)))}` : Number(adjAmount) > 0 ? `Agregar ${money(Number(adjAmount))}` : 'Guardar'}
+            <button className="button" style={adjMode === 'remove' ? { background: '#d9534f', borderColor: '#d9534f' } : undefined} onClick={() => { void adjust() }}>
+              {Number(adjAmount) > 0 ? `${adjMode === 'remove' ? 'Quitar' : 'Agregar'} ${money(Math.abs(Number(adjAmount)))}` : adjMode === 'remove' ? 'Quitar saldo' : 'Agregar saldo'}
             </button>
           </>
         )}

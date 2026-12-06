@@ -4,8 +4,8 @@ import type { Supabase } from '@/lib/supabase'
 import { signedReceiptUrl } from '@/lib/receipts'
 import type { Order } from '@/store/types'
 
-/** Recarga mínima de saldo. */
-export const WALLET_MIN_TOPUP = 50
+/** Recarga mínima de saldo (sin mínimo: cualquier cantidad desde Q0.01). */
+export const WALLET_MIN_TOPUP = 0.01
 
 /** Marca que la base de datos pone en los pedidos pagados con saldo. */
 export const BALANCE_REFERENCE = 'SALDO'

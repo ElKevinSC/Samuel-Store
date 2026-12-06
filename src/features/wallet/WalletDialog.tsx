@@ -9,7 +9,7 @@ import { STORE_WHATSAPP } from '@/lib/whatsapp'
 import { useStore } from '@/store/StoreProvider'
 import { MOVEMENT_LABEL, TOPUP_STATUS_LABEL, WALLET_MIN_TOPUP, fetchMyWallet, type WalletMovement, type WalletTopup } from './wallet'
 
-const QUICK = [50, 100, 200, 500]
+const QUICK = [25, 50, 100, 200]
 const box = { background: '#101e2e', border: '1px solid #194c6c', borderRadius: 10, padding: 12 }
 
 export function WalletDialog() {
@@ -37,7 +37,7 @@ export function WalletDialog() {
 
   async function submit() {
     if (!user) return
-    if (!Number.isFinite(value) || value < WALLET_MIN_TOPUP) { setMessage(`La recarga mínima es de ${money(WALLET_MIN_TOPUP)}.`); return }
+    if (!Number.isFinite(value) || value < WALLET_MIN_TOPUP) { setMessage('Escribe cuánto vas a recargar.'); return }
     if (Math.round(value * 100) !== value * 100) { setMessage('Escribe el monto con máximo 2 decimales.'); return }
     if (!reference.trim() || !depositDate || !receipt) { setMessage('Completa todos los campos y adjunta el comprobante.'); return }
     if (!accept) { setMessage('Debes aceptar que el saldo no es reembolsable.'); return }
@@ -91,8 +91,8 @@ export function WalletDialog() {
             <button key={q} type="button" className={value === q ? 'button small' : 'button small secondary'} onClick={() => setAmount(String(q))}>{money(q)}</button>
           ))}
         </div>
-        <label>Monto a recargar (mínimo {money(WALLET_MIN_TOPUP)})
-          <input type="number" inputMode="decimal" min={WALLET_MIN_TOPUP} step="0.01" value={amount} onChange={e => setAmount(e.target.value)} placeholder="Ej. 100" />
+        <label>Monto a recargar (cualquier cantidad)
+          <input type="number" inputMode="decimal" min={WALLET_MIN_TOPUP} step="0.01" value={amount} onChange={e => setAmount(e.target.value)} placeholder="Ej. 25" />
         </label>
         <BankAccountsBox banks={banks} />
         <label>Referencia NC<input value={reference} onChange={e => setReference(e.target.value)} /></label>

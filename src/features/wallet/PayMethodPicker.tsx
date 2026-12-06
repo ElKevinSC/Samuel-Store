@@ -1,45 +1,35 @@
-// Elegir cómo pagar: con saldo o con depósito bancario.
+// Forma de pago: todo se paga con saldo. El depósito por pedido queda
+// solo como respaldo si el saldo no se pudo leer (por ejemplo, sin el SQL 12).
 import { useState } from 'react'
 import { money } from '@/data/catalog'
 import { useStore } from '@/store/StoreProvider'
 
 export type PayMethod = 'balance' | 'deposit'
 
-/** Empieza en "saldo" si alcanza para pagar; si no, en "depósito". */
-export function usePayMethod(total: number) {
+/** Con saldo disponible en la base de datos se paga siempre con saldo. */
+export function usePayMethod(_total: number) {
   const { balance } = useStore()
-  return useState<PayMethod>(() => (balance !== null && balance > 0 && balance >= total ? 'balance' : 'deposit'))
+  const [, setMethod] = useState<PayMethod>('balance')
+  return [balance !== null ? 'balance' : 'deposit', setMethod] as const
 }
 
-const option = (on: boolean) => ({
-  textAlign: 'left' as const, padding: 12, borderRadius: 10, cursor: 'pointer', color: '#fff',
-  border: `2px solid ${on ? '#00a3ff' : '#2b3c50'}`, background: on ? '#0c2a44' : '#101823',
-  display: 'flex', flexDirection: 'column' as const, gap: 3,
-})
-
-export function PayMethodPicker({ method, onChange, total }: { method: PayMethod; onChange: (m: PayMethod) => void; total: number }) {
+export function PayMethodPicker({ total }: { method?: PayMethod; onChange?: (m: PayMethod) => void; total: number }) {
   const { balance, setModal, setMessage } = useStore()
   if (balance === null) return null
-  const missing = Math.max(0, total - balance)
+  const missing = Math.max(0, Math.round((total - balance) * 100) / 100)
+  const openWallet = () => { setMessage(''); setModal('wallet') }
   return (
-    <div>
-      <p style={{ fontWeight: 700, marginBottom: 6 }}>¿Cómo quieres pagar?</p>
-      <div role="radiogroup" aria-label="Forma de pago" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        <button type="button" role="radio" aria-checked={method === 'balance'} style={option(method === 'balance')} onClick={() => onChange('balance')}>
-          <strong>💰 Con mi saldo</strong>
-          <span style={{ fontSize: 12, opacity: 0.85 }}>Tienes {money(balance)}</span>
-          <span style={{ fontSize: 12, color: missing > 0 ? '#ffcc00' : '#25d366' }}>{missing > 0 ? `Te faltan ${money(missing)}` : 'Sin comprobante · al instante'}</span>
-        </button>
-        <button type="button" role="radio" aria-checked={method === 'deposit'} style={option(method === 'deposit')} onClick={() => onChange('deposit')}>
-          <strong>🏦 Depósito</strong>
-          <span style={{ fontSize: 12, opacity: 0.85 }}>Depositas y subes tu comprobante</span>
-        </button>
+    <div style={{ border: `2px solid ${missing > 0 ? '#ffcc00' : '#00a3ff'}`, background: '#0c2a44', borderRadius: 10, padding: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
+        <strong>💰 Pagas con tu saldo</strong>
+        <span style={{ fontSize: 14 }}>Tienes <strong style={{ color: '#31d6ff' }}>{money(balance)}</strong></span>
       </div>
-      {method === 'balance' && missing > 0 && (
-        <p style={{ fontSize: 13, marginTop: 8, color: '#ffcc00' }}>
-          Tu saldo no alcanza para este pedido.{' '}
-          <button type="button" style={{ textDecoration: 'underline', color: '#00a3ff' }} onClick={() => { setMessage(''); setModal('wallet') }}>Recargar saldo</button>
-        </p>
+      {missing > 0 ? (
+        <>
+          <p style={{ fontSize: 13, color: '#ffcc00', margin: 0 }}>Te faltan <strong>{money(missing)}</strong>. Toca <button type="button" onClick={openWallet} style={{ color: '#31d6ff', textDecoration: 'underline', fontWeight: 700 }}>Recargar saldo</button>, deposita la cantidad que quieras y vuelve aquí: lo que elegiste se guarda.</p>
+        </>
+      ) : (
+        <p style={{ fontSize: 13, color: '#25d366', margin: 0 }}>Sin comprobante · se descuenta al instante.</p>
       )}
     </div>
   )
