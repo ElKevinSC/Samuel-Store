@@ -1,5 +1,5 @@
 // Diálogos de pedidos: confirmación, "Mis pedidos" e historial de un usuario (admin).
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { money } from '@/data/catalog'
@@ -8,6 +8,8 @@ import { orderStatusColor, orderStatusLabel } from '@/store/constants'
 import { useStore } from '@/store/StoreProvider'
 import type { Order } from '@/store/types'
 import { isBalanceOrder } from '@/features/wallet/wallet'
+import { emptyInvoice, formatNit, invoiceProblem, saveOrderInvoice, useInvoicing, type InvoiceDraft } from '@/features/invoice/invoice'
+import { InvoiceFields } from '@/features/invoice/InvoiceFields'
 
 function OrderLines({ o }: { o: Order }) {
   return (
@@ -28,7 +30,7 @@ function StatusLine({ status }: { status: string }) {
 }
 
 export function OrderDoneDialog() {
-  const { lastOrder, setModal, balance } = useStore()
+  const { lastOrder, setModal, balance, message } = useStore()
   if (lastOrder.paidWithBalance) {
     const delivered = lastOrder.delivered ?? 0
     return (
@@ -43,6 +45,7 @@ export function OrderDoneDialog() {
         </DialogHeader>
         <div className="auth-form">
           {balance !== null && <p>Saldo disponible: <strong>{money(balance)}</strong></p>}
+          {message && <p role="status" style={{ color: '#ffb020', margin: 0 }}>{message}</p>}
           {delivered > 0 ? (
             <button className="button" onClick={() => setModal('my_subs')}>Ver mis cuentas</button>
           ) : (
@@ -70,8 +73,57 @@ export function OrderDoneDialog() {
   )
 }
 
+/** Línea de factura en Mis pedidos (solo con la facturación encendida). */
+function OrderInvoice({ o, canAsk, onSaved }: { o: Order; canAsk: boolean; onSaved: () => void }) {
+  const { supabase } = useStore()
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState<InvoiceDraft>({ ...emptyInvoice, want: true })
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  if (o.status === 'rejected' || o.status === 'cancelled') return null
+  if (o.invoice_auth) {
+    return (
+      <div className="order-invoice done">
+        <span>🧾 Factura emitida</span>
+        <small>Autorización: {o.invoice_auth} · {o.invoice_nit === 'CF' ? 'Consumidor final' : `${o.invoice_name ?? ''} · NIT ${formatNit(o.invoice_nit)}`}</small>
+      </div>
+    )
+  }
+  if (o.invoice_nit) {
+    return (
+      <div className="order-invoice">
+        <span>🧾 Factura en proceso</span>
+        <small>{o.invoice_nit === 'CF' ? 'Consumidor final' : `${o.invoice_name ?? ''} · NIT ${formatNit(o.invoice_nit)}`}{o.status === 'completed' ? '' : ' · se emite cuando se entregue el pedido'}</small>
+      </div>
+    )
+  }
+  if (!canAsk) return null
+  if (!open) return <button type="button" className="order-invoice-ask" onClick={() => setOpen(true)}>🧾 Pedir factura</button>
+  async function save() {
+    const p = invoiceProblem(draft, Number(o.amount))
+    if (p) { setMsg(p); return }
+    setBusy(true)
+    const err = await saveOrderInvoice(supabase, o.id, draft)
+    setBusy(false)
+    if (err) { setMsg(err); return }
+    setOpen(false)
+    onSaved()
+  }
+  return (
+    <div className="order-invoice-form">
+      <InvoiceFields draft={draft} onChange={d => { setMsg(''); setDraft({ ...d, want: true }) }} total={Number(o.amount)} alwaysOn />
+      {msg && <p role="status" style={{ color: '#ff6b6b', margin: 0, fontSize: 13 }}>{msg}</p>}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" className="button secondary small" onClick={() => { setOpen(false); setMsg('') }}>Cancelar</button>
+        <button type="button" className="button small" disabled={busy} onClick={() => { void save() }}>{busy ? 'Guardando…' : 'Guardar datos'}</button>
+      </div>
+    </div>
+  )
+}
+
 export function MyOrdersDialog() {
-  const { myOrders, refreshMyOrders } = useStore()
+  const { myOrders, refreshMyOrders, supabase } = useStore()
+  const invoicing = useInvoicing(supabase)
   return (
     <>
       <DialogHeader><DialogTitle>Mis pedidos</DialogTitle></DialogHeader>
@@ -89,6 +141,7 @@ export function MyOrdersDialog() {
               <span>Pago</span><strong>{isBalanceOrder(o) ? '💰 Saldo' : '🏦 Depósito'}</strong>
               <span>Total</span><strong className="order-total">{money(Number(o.amount))}</strong>
             </div>
+            {(invoicing.enabled || o.invoice_auth) && <OrderInvoice o={o} canAsk={invoicing.enabled && !!invoicing.since && new Date(o.created_at).toLocaleDateString('en-CA', { timeZone: 'America/Guatemala' }) >= invoicing.since} onSaved={() => { void refreshMyOrders() }} />}
           </div>
         ))}
         {myOrders.length === 0 && <p>No tienes pedidos aún.</p>}

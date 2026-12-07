@@ -60,6 +60,11 @@ export type Order = {
   order_items?: Item[] | null
   profiles?: { full_name?: string } | null
   receipt_signed_url?: string | null
+  /** Factura (archivo SQL 16): NIT o 'CF', nombre y número de autorización de la SAT. */
+  invoice_nit?: string | null
+  invoice_name?: string | null
+  invoice_auth?: string | null
+  invoiced_at?: string | null
 }
 
 export type Bank = { id: string; bank_name: string; account_number: string; account_holder: string; active: boolean }
@@ -111,4 +116,4 @@ export type ModalName =
 
 export type AdminTab =
   | 'inicio' | 'videojuegos' | 'streaming' | 'compras' | 'inventario' | 'pagos' | 'ventas'
-  | 'revendedores' | 'saldo' | 'productos' | 'bancos' | 'clientes'
+  | 'revendedores' | 'saldo' | 'productos' | 'bancos' | 'clientes' | 'facturas'

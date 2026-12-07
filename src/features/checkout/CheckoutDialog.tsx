@@ -5,6 +5,8 @@ import { StreamingConditions } from '@/features/streaming/StreamingConditions'
 import { receiptProblem, removeReceipt, uploadReceipt } from '@/lib/receipts'
 import { STORE_WHATSAPP } from '@/lib/whatsapp'
 import { PayMethodPicker, usePayMethod } from '@/features/wallet/PayMethodPicker'
+import { invoiceProblem, saveOrderInvoice, useInvoicing } from '@/features/invoice/invoice'
+import { InvoiceFields, useInvoiceDraft } from '@/features/invoice/InvoiceFields'
 import { useStore } from '@/store/StoreProvider'
 import { BankAccountsBox, CheckboxRow, ReceiptPicker, StickySubmit } from './PaymentFields'
 import type { PaymentDraft } from './usePaymentDraft'
@@ -23,6 +25,9 @@ export function CheckoutDialog({ pay }: { pay: PaymentDraft }) {
   const [myWa, setMyWa] = useState('')
   const [accept, setAccept] = useState(false)
   const [showConditions, setShowConditions] = useState(false)
+  // Factura (solo si está encendida en Admin → Facturas).
+  const invoicing = useInvoicing(supabase)
+  const [invoice, setInvoice] = useInvoiceDraft(supabase, invoicing.enabled && !!user)
   useEffect(() => {
     if (!user) return
     void supabase.from('profiles').select('whatsapp').eq('id', user.id).maybeSingle()
@@ -64,6 +69,8 @@ export function CheckoutDialog({ pay }: { pay: PaymentDraft }) {
     if (endPhone.trim() && !validWa(endPhone)) { setMessage('El WhatsApp de tu cliente no es válido.'); return }
     if (!accept) { setMessage('Debes aceptar los términos y las condiciones del servicio.'); return }
     if ((s.balance ?? 0) < cartTotal) { setMessage('Tu saldo no alcanza. Toca «Recargar saldo» para continuar.'); return }
+    const invoiceError = invoicing.enabled ? invoiceProblem(invoice, cartTotal) : null
+    if (invoiceError) { setMessage(invoiceError); return }
     setLoading(true)
     setMessage('Pagando con saldo...')
     const { data, error } = await supabase.rpc('pay_order_with_balance', {
@@ -83,10 +90,16 @@ export function CheckoutDialog({ pay }: { pay: PaymentDraft }) {
       const { data: its } = await supabase.from('order_items').select('id').eq('order_id', r.order_id)
       await Promise.all(((its ?? []) as { id: string }[]).map(it => supabase.rpc('set_end_customer', { p_item_id: it.id, p_name: endName, p_phone: endPhone })))
     }
+    // Datos de factura: si fallan, el pedido ya está pagado; se puede pedir después en Mis pedidos.
+    let invoiceNote = ''
+    if (invoicing.enabled && invoice.want && r.order_id) {
+      const err = await saveOrderInvoice(supabase, r.order_id, invoice)
+      if (err) invoiceNote = `Tu compra está lista, pero no se guardaron los datos de factura (${err}). Pídela desde Mis pedidos.`
+    }
     setEndName(''); setEndPhone(''); setAccept(false)
     const text = orderText(r.order_id, 'Pagado con saldo.').replace(`: ${pay.playerId.trim()}`, `: ${contact.trim()}`)
     s.setLastOrder({ waLink: `https://wa.me/${STORE_WHATSAPP}?text=${encodeURIComponent(text)}`, isStreaming: cartIsStreaming, paidWithBalance: true, delivered })
-    setMessage('')
+    setMessage(invoiceNote)
     setModal('order_done')
     s.clearCart()
     pay.reset()
@@ -187,6 +200,8 @@ export function CheckoutDialog({ pay }: { pay: PaymentDraft }) {
               <input value={pay.playerId} inputMode={cartContact === 'whatsapp' ? 'tel' : undefined} onChange={e => pay.setPlayerId(e.target.value)} placeholder={cartContact === 'whatsapp' ? 'Ej. 50212345678' : 'Ej. 12345678'} />
             </label>
           )}
+
+          {invoicing.enabled && <InvoiceFields draft={invoice} onChange={setInvoice} total={cartTotal} />}
 
           <CheckboxRow checked={accept} onChange={v => { setAccept(v); pay.setAcceptTerms(v); pay.setAcceptService(v) }}>
             Acepto los <button type="button" onClick={() => setModal('terms')} style={{ textDecoration: 'underline' }}>términos</button>

@@ -9,6 +9,7 @@ import { useStore } from '@/store/StoreProvider'
 import type { AdminTab } from '@/store/types'
 import { BanksTab } from './tabs/BanksTab'
 import { ClientsTab } from './tabs/ClientsTab'
+import { InvoicesTab } from './tabs/InvoicesTab'
 import { PendingOrdersTab } from './tabs/PendingOrdersTab'
 import { PurchasesTab } from './tabs/PurchasesTab'
 import { ProductsTab } from './tabs/ProductsTab'
@@ -21,7 +22,7 @@ import { useDeliveryDrafts } from './useDeliveryDrafts'
 const TABS: [AdminTab, string][] = [
   ['inicio', '🏠 Inicio'], ['videojuegos', '🎮 Videojuegos'], ['streaming', '📺 Streaming'],
   ['compras', '🎬 Suscripciones de clientes'], ['inventario', '🗂️ Inventario'], ['pagos', '💳 Pagos'], ['ventas', '📊 Ventas'],
-  ['revendedores', '👥 Revendedores'], ['saldo', '💰 Saldo'], ['productos', '📦 Productos'], ['bancos', '🏦 Bancos'], ['clientes', '👤 Clientes'],
+  ['revendedores', '👥 Revendedores'], ['saldo', '💰 Saldo'], ['productos', '📦 Productos'], ['bancos', '🏦 Bancos'], ['clientes', '👤 Clientes'], ['facturas', '🧾 Facturas'],
 ]
 
 export function AdminPanel() {
@@ -99,6 +100,7 @@ export function AdminPanel() {
       {adminTab === 'productos' && <ProductsTab data={data} />}
       {adminTab === 'bancos' && <BanksTab />}
       {adminTab === 'clientes' && <ClientsTab data={data} />}
+      {adminTab === 'facturas' && <InvoicesTab />}
 
       {message && <p role="status" style={{ color: '#00a3ff', marginTop: 12 }}>{message}</p>}
     </section>
