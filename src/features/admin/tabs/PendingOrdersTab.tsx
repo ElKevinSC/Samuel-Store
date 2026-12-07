@@ -1,5 +1,6 @@
-// Pedidos pendientes: verificación de pagos, recargas de videojuegos y entregas de streaming.
-import { useState } from 'react'
+// Pedidos por entregar (videojuegos y streaming juntos): recargas a mano y entregas de streaming.
+import { useEffect, useState } from 'react'
+import { copyText } from '@/lib/clipboard'
 import { RefreshCw } from 'lucide-react'
 import { money } from '@/data/catalog'
 import { inventoryNeeds } from '@/features/inventory/inventory'
@@ -12,22 +13,42 @@ import type { Order } from '@/store/types'
 import type { AdminData } from '../useAdminData'
 import type { DeliveryDrafts } from '../useDeliveryDrafts'
 
+type Filter = 'todos' | 'juegos' | 'streaming'
+const isStreamOrder = (o: Order) => (o.order_items ?? []).some(it => it.category === 'Streaming')
+
+/** "hace 25 min", "hace 1 h 20 min", "hace 2 d". */
+function waited(iso: string, now: number) {
+  const min = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60000))
+  if (min < 60) return { text: `hace ${min} min`, late: false }
+  if (min < 1440) return { text: `hace ${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`, late: true }
+  return { text: `hace ${Math.floor(min / 1440)} d`, late: true }
+}
+
 type Props = {
-  tab: 'pagos' | 'videojuegos' | 'streaming'
   data: AdminData
   drafts: DeliveryDrafts
   onGoInventory: () => void
 }
 
-export function PendingOrdersTab({ tab, data, drafts, onGoInventory }: Props) {
+export function PendingOrdersTab({ data, drafts, onGoInventory }: Props) {
   const { supabase, isAdmin, refreshAdmin, refreshStock, setMessage, showToast, stockByKey } = useStore()
   const { pendingOrders, itemsById, productsById } = data
   const { getDel, setDel } = drafts
   const [manualOpen, setManualOpen] = useState<Record<string, boolean>>({})
   const [busyOrder, setBusyOrder] = useState<string | null>(null)
 
-  const visible = pendingOrders.filter(o =>
-    tab === 'pagos' || (o.order_items ?? []).some(it => it.category === (tab === 'videojuegos' ? 'Videojuegos' : 'Streaming')))
+  const [filter, setFilter] = useState<Filter>('todos')
+  const [copied, setCopied] = useState('')
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t) }, [])
+  // Los más viejos primero: son los que llevan más tiempo esperando.
+  const sorted = [...pendingOrders].sort((a, b) => a.created_at.localeCompare(b.created_at))
+  const games = sorted.filter(o => !isStreamOrder(o))
+  const streams = sorted.filter(isStreamOrder)
+  const visible = filter === 'juegos' ? games : filter === 'streaming' ? streams : sorted
+  async function copyId(o: Order) {
+    if (await copyText(o.player_id)) { setCopied(o.id); setTimeout(() => setCopied(''), 1500) }
+  }
 
   async function updateOrder(id: string, status: 'completed' | 'rejected', paidWithBalance = false) {
     const ask = status === 'completed' ? '¿Aprobar y completar este pedido?'
@@ -87,7 +108,12 @@ export function PendingOrdersTab({ tab, data, drafts, onGoInventory }: Props) {
 
   return (
     <div className="admin-form" style={{ marginTop: 20 }}>
-      <h3>{tab === 'videojuegos' ? 'Pedidos de videojuegos' : tab === 'streaming' ? 'Pedidos de streaming' : 'Verificación de pagos'}</h3>
+      <h3>📥 Pedidos por entregar</h3>
+      <div className="chip-row" role="tablist" aria-label="Tipo de pedido">
+        {([['todos', `Todos (${sorted.length})`], ['juegos', `🎮 Videojuegos (${games.length})`], ['streaming', `📺 Streaming (${streams.length})`]] as [Filter, string][]).map(([k, t]) => (
+          <button key={k} type="button" role="tab" aria-selected={filter === k} className={filter === k ? 'chip on' : 'chip'} onClick={() => setFilter(k)}>{t}</button>
+        ))}
+      </div>
       <div>
         {visible.map(o => {
           const items = o.order_items ?? []
@@ -103,6 +129,7 @@ export function PendingOrdersTab({ tab, data, drafts, onGoInventory }: Props) {
           const showManual = toDeliver.length > 0 && (!covered || manualOpen[o.id])
           return (
             <div key={o.id} className="admin-product-row" style={{ backgroundColor: '#222', padding: 10, margin: '5px 0', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+              {(() => { const w = waited(o.created_at, now); return <span className="order-badge" style={{ alignSelf: 'flex-end', color: w.late ? '#ff8a8a' : '#ffd36b', borderColor: w.late ? '#ff8a8a' : '#ffd36b' }}>⏱ {w.text}</span> })()}
               <p><strong>Cliente:</strong> {o.profiles?.full_name || o.user_id}</p>
               <p><strong>{isStream ? 'Plataforma' : 'Juego'}:</strong> {renewals.length > 1 ? `${renewals.length} cuentas (RENOVACIÓN MÚLTIPLE)` : <>{first?.game_name || o.products?.game_name || '—'}{renewals.length > 0 ? ' (RENOVACIÓN)' : ''}</>}</p>
               <div style={{ background: '#111', padding: 8, borderRadius: 6, width: '100%' }}>
@@ -118,7 +145,10 @@ export function PendingOrdersTab({ tab, data, drafts, onGoInventory }: Props) {
                   <a href={waLinkTo(o.player_id, `Hola ${o.profiles?.full_name || ''}, te escribimos de Samuel Store por tu pedido.`)} target="_blank" rel="noreferrer" style={{ color: '#25d366', textDecoration: 'underline' }}>Escribir</a>
                 </p>
               ) : (
-                <p><strong>ID jugador:</strong> {o.player_id}</p>
+                <p style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span><strong>ID jugador:</strong> {o.player_id}</span>
+                  <button type="button" className="button secondary small" onClick={() => { void copyId(o) }}>{copied === o.id ? '✅ Copiado' : 'Copiar ID'}</button>
+                </p>
               )}
               {isBalanceOrder(o) ? (
                 <p style={{ background: '#0f2b1f', border: '1px solid #1f6b46', borderRadius: 6, padding: '6px 10px' }}>
@@ -193,14 +223,14 @@ export function PendingOrdersTab({ tab, data, drafts, onGoInventory }: Props) {
                     {showManual && <button className="button small" onClick={() => { void completeDelivery(o) }}>Entregar y completar</button>}
                   </>
                 ) : (
-                  <button className="button small" onClick={() => { void updateOrder(o.id, 'completed') }}>{renewals.length > 0 ? 'Aprobar renovación' : isBalanceOrder(o) ? 'Ya lo entregué · completar' : 'Aprobar y completar'}</button>
+                  <button className="button small" onClick={() => { void updateOrder(o.id, 'completed') }}>{renewals.length > 0 ? 'Aprobar renovación' : isBalanceOrder(o) ? '✅ Ya lo recargué · completar' : 'Aprobar y completar'}</button>
                 )}
                 <button className="button small" onClick={() => { void updateOrder(o.id, 'rejected', isBalanceOrder(o)) }}>{isBalanceOrder(o) ? 'Rechazar y devolver saldo' : 'Rechazar'}</button>
               </div>
             </div>
           )
         })}
-        {visible.length === 0 && <p>No hay pedidos pendientes en esta sección.</p>}
+        {visible.length === 0 && <p>No hay pedidos esperando. 👌</p>}
       </div>
       <button className="button secondary small" onClick={() => { void refreshAdmin() }}><RefreshCw size={14} /> Actualizar</button>
     </div>

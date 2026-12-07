@@ -28,7 +28,7 @@ export async function fetchActiveProducts(sb: Supabase) {
 }
 
 export async function fetchActiveBanks(sb: Supabase) {
-  const { data, error } = await sb.from('bank_accounts').select('id,bank_name,account_number,account_holder,active').eq('active', true)
+  const { data, error } = await sb.from('bank_accounts').select('*').eq('active', true)
   return { data: (data ?? []) as Bank[], error }
 }
 
@@ -55,7 +55,7 @@ export async function fetchStock(sb: Supabase): Promise<StockRow[]> {
 export async function fetchAdminData(sb: Supabase) {
   const [p, b, o, ap, inv] = await Promise.all([
     sb.from('profiles').select('id,full_name,role,application_status,age,expected_sales,whatsapp'),
-    sb.from('bank_accounts').select('id,bank_name,account_number,account_holder,active').eq('active', true),
+    sb.from('bank_accounts').select('*').eq('active', true),
     withFallback(
       f => sb.from('orders').select(`${ordersSelect(f)}, profiles(full_name)`).order('created_at', { ascending: false }),
       ITEM_FIELDS, LEGACY_ITEM_FIELDS,

@@ -22,6 +22,13 @@ function OrderLines({ o }: { o: Order }) {
   )
 }
 
+/** Mes en Guatemala, 'YYYY-MM'. */
+const monthOf = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Guatemala' }).slice(0, 7)
+const monthLabel = (m: string) => {
+  const t = new Date(`${m}-15T12:00:00`).toLocaleDateString('es-GT', { month: 'long', year: 'numeric' })
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+
 const contactLabel = (o: Order) => (o.order_items?.[0]?.contact_type === 'whatsapp' ? 'WhatsApp' : 'ID jugador')
 const orderTitle = (o: Order) => o.order_items?.[0]?.game_name || o.products?.game_name || 'Pedido'
 
@@ -101,12 +108,31 @@ export function MyOrdersDialog() {
   const invoicing = useInvoicing(supabase)
   const [pref, setPref] = useState<InvoicePref | null>(null)
   const afterStart = (o: Order) => !!invoicing.since && new Date(o.created_at).toLocaleDateString('en-CA', { timeZone: 'America/Guatemala' }) >= invoicing.since
+  // Un mes a la vez (el más reciente primero) para no bajar por toda la lista.
+  const months = useMemo(() => [...new Set(myOrders.map(o => monthOf(o.created_at)))].sort().reverse(), [myOrders])
+  const [month, setMonth] = useState<string | null>(null)
+  const cur = month && months.includes(month) ? month : months[0] ?? ''
+  const idx = months.indexOf(cur)
+  const shown = myOrders.filter(o => monthOf(o.created_at) === cur)
+  const done = shown.filter(o => o.status === 'completed')
   return (
     <>
       <DialogHeader><DialogTitle>Mis pedidos</DialogTitle></DialogHeader>
       <div style={{ display: 'grid', gap: 10 }}>
         {invoicing.enabled && <InvoicePrefBox sb={supabase} onChanged={setPref} />}
-        {myOrders.map(o => (
+        {months.length > 0 && (
+          <div className="month-nav">
+            <div className="month-nav-row">
+              <button type="button" className="button secondary small" aria-label="Mes anterior" disabled={idx >= months.length - 1} onClick={() => setMonth(months[idx + 1])}>‹</button>
+              <select aria-label="Elegir mes" value={cur} onChange={e => setMonth(e.target.value)}>
+                {months.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}
+              </select>
+              <button type="button" className="button secondary small" aria-label="Mes siguiente" disabled={idx <= 0} onClick={() => setMonth(months[idx - 1])}>›</button>
+            </div>
+            <p>{shown.length} pedido{shown.length === 1 ? '' : 's'} · Comprado: <strong>{money(done.reduce((t, o) => t + Number(o.amount), 0))}</strong></p>
+          </div>
+        )}
+        {shown.map(o => (
           <div key={o.id} className="order-card">
             <div className="order-card-top">
               <strong>{orderTitle(o).toUpperCase()}</strong>

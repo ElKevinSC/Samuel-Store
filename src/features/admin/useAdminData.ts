@@ -57,6 +57,27 @@ export function useAdminData() {
     return Array.from(map.values()).sort((a, b) => b.total - a.total)
   }, [orders])
 
+  /** Por usuario: total comprado, pedidos, último pedido, este mes y el pasado. */
+  const userStats = useMemo(() => {
+    const nowMonth = gtDate(new Date().toISOString()).slice(0, 7)
+    const prevMonth = prevMonthKey(nowMonth)
+    const m = new Map<string, { total: number; count: number; last: string; month: number; prev: number }>()
+    for (const o of orders) {
+      if (o.status !== 'completed') continue
+      const when = o.completed_at || o.created_at
+      const u = m.get(o.user_id) ?? { total: 0, count: 0, last: '', month: 0, prev: 0 }
+      const amt = Number(o.amount) || 0
+      u.total += amt
+      u.count += 1
+      if (when > u.last) u.last = when
+      const mk = gtDate(when).slice(0, 7)
+      if (mk === nowMonth) u.month += amt
+      else if (mk === prevMonth) u.prev += amt
+      m.set(o.user_id, u)
+    }
+    return m
+  }, [orders])
+
   const itemsById = useMemo(() => {
     const m = new Map<string, Item>()
     for (const o of orders) for (const it of o.order_items ?? []) m.set(it.id, it)
@@ -76,6 +97,12 @@ export function useAdminData() {
   const subsByItemId = useMemo(() => new Map(allSubs.map(s => [s.item.id, s])), [allSubs])
   const adminSubs = useMemo(() => allSubs.filter(s => !s.item.access_revoked_at), [allSubs])
   const revokedCount = allSubs.length - adminSubs.length
+  /** Cuentas activas (sin quitar acceso y sin vencer) por usuario. */
+  const activeSubsByUser = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const s of adminSubs) if (daysLeft(s.item.valid_until ?? '') >= 0) m.set(s.order.user_id, (m.get(s.order.user_id) ?? 0) + 1)
+    return m
+  }, [adminSubs])
 
   /** Las que vencen en 5 días o menos (y las ya vencidas sin liberar). */
   const expiringSubs = useMemo(
@@ -118,7 +145,7 @@ export function useAdminData() {
   }, [allProducts])
 
   return {
-    pendingOrders, pendingResellers, resellers, salesStats, usersWithOrders, itemsById,
+    pendingOrders, pendingResellers, resellers, salesStats, usersWithOrders, itemsById, userStats, activeSubsByUser,
     allSubs, subsByItemId, adminSubs, revokedCount, expiringSubs, pendingRenewalOf, productsById,
     contactRows, productGroups,
   }

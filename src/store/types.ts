@@ -67,7 +67,7 @@ export type Order = {
   invoiced_at?: string | null
 }
 
-export type Bank = { id: string; bank_name: string; account_number: string; account_holder: string; active: boolean }
+export type Bank = { id: string; bank_name: string; account_number: string; account_holder: string; active: boolean; account_type?: 'monetaria' | 'ahorro' | null }
 
 export type Profile = {
   id: string
@@ -115,5 +115,5 @@ export type ModalName =
   | 'terms' | 'legal' | 'privacy'
 
 export type AdminTab =
-  | 'inicio' | 'videojuegos' | 'streaming' | 'compras' | 'inventario' | 'pagos' | 'ventas'
-  | 'revendedores' | 'saldo' | 'productos' | 'bancos' | 'clientes' | 'facturas'
+  | 'inicio' | 'pedidos' | 'suscripciones' | 'inventario' | 'saldo' | 'ventas'
+  | 'revendedores' | 'clientes' | 'config' | 'productos' | 'bancos' | 'facturas'

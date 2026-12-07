@@ -7,6 +7,8 @@
 --    ya estés inscrito (una vez encendida ya no se apaga). Mientras esté
 --    apagada, la tienda funciona igual.
 -- 2. Hoja de Google: pestañas Recargas y Facturación.
+-- 3. Panel: ganancia en Ventas, costo en Productos y tipo de cuenta en
+--    Bancos (monetaria o ahorro). La ganancia necesita el archivo 11.
 --
 -- Solo agrega columnas y funciones nuevas; no cambia pedidos, saldos ni
 -- precios existentes. Necesita los archivos 4 y 12. Se puede repetir.
@@ -345,6 +347,80 @@ end;
 $$;
 revoke all on function public.sheet_facturacion(text) from public;
 grant execute on function public.sheet_facturacion(text) to anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- 4. Panel · Bancos: tipo de cuenta
+-- ---------------------------------------------------------------------
+alter table public.bank_accounts add column if not exists account_type text;
+do $$ begin
+  alter table public.bank_accounts add constraint bank_accounts_type_chk
+    check (account_type is null or account_type in ('monetaria', 'ahorro'));
+exception when duplicate_object then null; end $$;
+
+-- ---------------------------------------------------------------------
+-- 5. Panel · Ganancia (Ventas) y costo de cada producto (Productos)
+--    Costo de cada línea: el guardado al vender o, si no hay, el actual
+--    del producto (igual que la hoja). Necesita el archivo 11.
+-- ---------------------------------------------------------------------
+create or replace function public.admin_ganancias(p_desde date, p_hasta date)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.ss_is_admin() then raise exception 'Solo el administrador puede ver esto.'; end if;
+  return (
+    with l as (
+      select oi.order_id, oi.product_id, oi.game_name, oi.product_name, coalesce(oi.quantity, 1) as qty,
+             coalesce(oi.line_total, 0) as venta,
+             coalesce(oi.unit_cost, pr.cost) * coalesce(oi.quantity, 1) as costo
+      from public.order_items oi
+      join public.orders o on o.id = oi.order_id
+      left join public.products pr on pr.id = oi.product_id
+      where o.status = 'completed'
+        and (coalesce(o.completed_at, o.created_at) at time zone 'America/Guatemala')::date between p_desde and p_hasta
+    )
+    select jsonb_build_object(
+      'ventas', coalesce(sum(l.venta), 0),
+      'pedidos', count(distinct l.order_id),
+      'ventas_con_costo', coalesce(sum(l.venta) filter (where l.costo is not null), 0),
+      'costo', coalesce(sum(l.costo), 0),
+      'ganancia', coalesce(sum(l.venta - l.costo) filter (where l.costo is not null), 0),
+      'lineas_sin_costo', count(*) filter (where l.costo is null),
+      'productos', coalesce((
+        select jsonb_agg(x order by x.ganancia desc nulls last) from (
+          select case when l2.product_name ilike l2.game_name || '%' then l2.product_name else l2.game_name || ' ' || l2.product_name end as nombre,
+                 sum(l2.qty) as unidades, sum(l2.venta) as ventas,
+                 sum(l2.venta - l2.costo) filter (where l2.costo is not null) as ganancia,
+                 bool_or(l2.costo is null) as falta_costo
+          from l l2 group by 1
+        ) x
+      ), '[]'::jsonb)
+    ) from l
+  );
+end;
+$$;
+revoke all on function public.admin_ganancias(date, date) from public, anon;
+grant execute on function public.admin_ganancias(date, date) to authenticated;
+
+create or replace function public.admin_product_costs()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.ss_is_admin() then raise exception 'Solo el administrador puede ver esto.'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'cost', p.cost)) from public.products p), '[]'::jsonb);
+end;
+$$;
+revoke all on function public.admin_product_costs() from public, anon;
+grant execute on function public.admin_product_costs() to authenticated;
+
+create or replace function public.admin_set_product_cost(p_product_id uuid, p_cost numeric)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.ss_is_admin() then raise exception 'Solo el administrador puede hacer esto.'; end if;
+  if p_cost is not null and p_cost < 0 then raise exception 'El costo no puede ser negativo.'; end if;
+  update public.products set cost = p_cost where id = p_product_id;
+  if not found then raise exception 'Ese producto ya no existe.'; end if;
+end;
+$$;
+revoke all on function public.admin_set_product_cost(uuid, numeric) from public, anon;
+grant execute on function public.admin_set_product_cost(uuid, numeric) to authenticated;
 
 commit;
 

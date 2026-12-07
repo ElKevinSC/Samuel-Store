@@ -75,7 +75,7 @@ export function WalletDialog() {
           {banks.map(b => (
             <div key={b.id} style={{ marginBottom: 10 }}>
               <p>Banco: <strong>{b.bank_name}</strong></p>
-              <p>Cuenta: <strong>{b.account_number}</strong></p>
+              <p>Cuenta{b.account_type ? ` ${b.account_type}` : ''}: <strong>{b.account_number}</strong></p>
               <p>Titular: <strong>{b.account_holder}</strong></p>
             </div>
           ))}
@@ -95,7 +95,7 @@ export function WalletDialog() {
         <a className="button" href={waLink} target="_blank" rel="noreferrer" style={{ background: '#25d366', borderColor: '#25d366', color: '#04210f', justifyContent: 'center' }}>
           <MessageCircle size={18} /> Enviar comprobante por WhatsApp
         </a>
-        <p style={{ fontSize: 12, opacity: 0.7, margin: 0 }}>El saldo no es reembolsable ni transferible y solo se usa en Samuel Store.</p>
+        <p style={{ fontSize: 12, opacity: 0.7, margin: 0 }}>El saldo no es transferible y es para usar en productos y servicios de Samuel Store. Las devoluciones se explican en los Términos.</p>
 
         {topups.length > 0 && (
           <>
