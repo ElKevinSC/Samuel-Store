@@ -205,7 +205,7 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
       </div>
 
       <h4 style={{ marginTop: 18 }}>Últimos movimientos</h4>
-      <div style={{ maxHeight: '40dvh', overflowY: 'auto' }}>
+      <div>
         {movements.map(m => (
           <p key={m.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, borderBottom: '1px solid #333', padding: '4px 0', fontSize: 13 }}>
             <span>{fmtDate(gtDate(m.created_at))} · {nameOf(m.user_id)} · {MOVEMENT_LABEL[m.kind]}{m.note ? ` (${m.note})` : ''}</span>

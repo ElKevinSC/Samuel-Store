@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { money } from '@/data/catalog'
-import { StreamingConditions } from '@/features/streaming/StreamingConditions'
+import { ConditionsToggle } from '@/features/streaming/StreamingConditions'
 import { orderStatusColor, orderStatusLabel } from '@/store/constants'
 import { useStore } from '@/store/StoreProvider'
 import type { Order } from '@/store/types'
@@ -60,7 +60,7 @@ export function OrderDoneDialog() {
         {lastOrder.isStreaming && (
           <>
             <p style={{ fontSize: 13 }}>Cuando aprobemos tu pago, los datos de tus cuentas aparecerán en <strong>Mis suscripciones</strong>.</p>
-            <StreamingConditions />
+            <ConditionsToggle />
           </>
         )}
         <a className="button" href={lastOrder.waLink} target="_blank" rel="noreferrer">Enviar pedido por WhatsApp</a>
@@ -75,14 +75,20 @@ export function MyOrdersDialog() {
   return (
     <>
       <DialogHeader><DialogTitle>Mis pedidos</DialogTitle></DialogHeader>
-      <div style={{ maxHeight: '60dvh', overflowY: 'auto' }}>
+      <div style={{ display: 'grid', gap: 10 }}>
         {myOrders.map(o => (
-          <div key={o.id} style={{ borderBottom: '1px solid #333', padding: '10px 0' }}>
-            <p><strong>{orderTitle(o)}</strong></p>
+          <div key={o.id} className="order-card">
+            <div className="order-card-top">
+              <strong>{orderTitle(o).toUpperCase()}</strong>
+              <span className="order-badge" style={{ color: orderStatusColor(o.status), borderColor: orderStatusColor(o.status) }}>{orderStatusLabel(o.status)}</span>
+            </div>
             <OrderLines o={o} />
-            <p>{contactLabel(o)}: <strong>{o.player_id}</strong></p>
-            <p>Total: <strong>{money(Number(o.amount))}</strong> | {new Date(o.created_at).toLocaleDateString()}{isBalanceOrder(o) && ' · 💰 Pagado con saldo'}</p>
-            <StatusLine status={o.status} />
+            <div className="order-card-rows">
+              <span>{contactLabel(o)}</span><strong>{o.player_id}</strong>
+              <span>Fecha</span><strong>{new Date(o.created_at).toLocaleDateString('es-GT')}</strong>
+              <span>Pago</span><strong>{isBalanceOrder(o) ? '💰 Saldo' : '🏦 Depósito'}</strong>
+              <span>Total</span><strong className="order-total">{money(Number(o.amount))}</strong>
+            </div>
           </div>
         ))}
         {myOrders.length === 0 && <p>No tienes pedidos aún.</p>}
@@ -102,7 +108,7 @@ export function UserOrdersDialog() {
         <DialogTitle>{name}</DialogTitle>
         <DialogDescription>Historial de pedidos</DialogDescription>
       </DialogHeader>
-      <div style={{ maxHeight: '60dvh', overflowY: 'auto' }}>
+      <div>
         {historyOrders.map(o => (
           <div key={o.id} style={{ borderBottom: '1px solid #333', padding: '12px 0' }}>
             <p><strong>{orderTitle(o)}</strong> — {new Date(o.created_at).toLocaleDateString()}</p>

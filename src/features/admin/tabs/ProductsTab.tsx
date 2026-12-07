@@ -171,7 +171,7 @@ export function ProductsTab({ data }: { data: AdminData }) {
       <div className="admin-form" style={{ marginTop: 20 }}>
         <h3>Editar productos</h3>
         <p style={{ fontSize: 12, opacity: 0.8 }}>Cambia nombres y precios. Los pedidos ya hechos no cambian; los precios nuevos aplican a compras y renovaciones nuevas. Para unir dos plataformas, ponles el mismo nombre en "Plataforma o juego".</p>
-        <div style={{ maxHeight: '70dvh', overflowY: 'auto' }}>
+        <div>
           {productGroups.map(g => (
             <div key={g.key} style={{ margin: '12px 0' }}>
               <strong>{g.game} <small>({g.category})</small></strong>

@@ -88,7 +88,7 @@ export function PendingOrdersTab({ tab, data, drafts, onGoInventory }: Props) {
   return (
     <div className="admin-form" style={{ marginTop: 20 }}>
       <h3>{tab === 'videojuegos' ? 'Pedidos de videojuegos' : tab === 'streaming' ? 'Pedidos de streaming' : 'Verificación de pagos'}</h3>
-      <div style={{ maxHeight: '75dvh', overflowY: 'auto' }}>
+      <div>
         {visible.map(o => {
           const items = o.order_items ?? []
           const first = items[0]

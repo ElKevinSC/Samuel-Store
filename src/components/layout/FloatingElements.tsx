@@ -5,14 +5,17 @@ import { ShoppingCart } from 'lucide-react'
 import { STORE_WHATSAPP } from '@/lib/whatsapp'
 import { useStore } from '@/store/StoreProvider'
 
+/** A la izquierda, para que no lo tape el letrero de Netlify. Se esconde con una ventana abierta y para el administrador. */
 export function FloatingWhatsApp() {
+  const { modal, isAdmin } = useStore()
+  if (modal || isAdmin) return null
   return (
     <a
       href={`https://wa.me/${STORE_WHATSAPP}`}
       target="_blank"
       rel="noreferrer"
       aria-label="Escríbenos por WhatsApp"
-      style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 50, background: '#25d366', color: '#fff', fontWeight: 700, padding: '12px 18px', borderRadius: 999, boxShadow: '0 4px 14px rgba(0,0,0,.4)' }}
+      style={{ position: 'fixed', left: 16, bottom: 16, zIndex: 50, background: '#25d366', color: '#fff', fontWeight: 700, padding: '12px 18px', borderRadius: 999, boxShadow: '0 4px 14px rgba(0,0,0,.4)' }}
     >
       WhatsApp
     </a>
@@ -30,8 +33,8 @@ export function ToastMessage() {
 }
 
 export function FloatingCartButton() {
-  const { cart, openCheckout } = useStore()
-  if (cart.length === 0) return null
+  const { cart, openCheckout, modal } = useStore()
+  if (cart.length === 0 || modal) return null
   return (
     <button
       aria-label="Ver carrito"

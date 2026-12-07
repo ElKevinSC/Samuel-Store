@@ -5,7 +5,7 @@ import type { PaymentDraft } from '@/features/checkout/usePaymentDraft'
 import { fmtDate } from '@/lib/dates'
 import { receiptProblem, removeReceipt, uploadReceipt } from '@/lib/receipts'
 import { useStore } from '@/store/StoreProvider'
-import { StreamingConditions } from './StreamingConditions'
+import { ConditionsToggle } from './StreamingConditions'
 import { PayMethodPicker, usePayMethod } from '@/features/wallet/PayMethodPicker'
 
 export function RenewDialog({ pay }: { pay: PaymentDraft }) {
@@ -94,7 +94,7 @@ export function RenewDialog({ pay }: { pay: PaymentDraft }) {
     <>
       <DialogHeader>
         <DialogTitle>Renovar {renewItem.game_name} - {renewItem.delivery_profile}</DialogTitle>
-        <DialogDescription>Deposita el monto y adjunta tu comprobante.</DialogDescription>
+        <DialogDescription>{balance !== null ? 'Se paga con tu saldo y los días se suman al instante.' : 'Deposita el monto y adjunta tu comprobante.'}</DialogDescription>
       </DialogHeader>
       <div className="auth-form">
         <p>Vence el {fmtDate(renewItem.valid_until)}. La renovación suma {renewItem.duration_days ?? renewProduct?.duration_days ?? 30} días.</p>
@@ -112,9 +112,8 @@ export function RenewDialog({ pay }: { pay: PaymentDraft }) {
             <ReceiptPicker receipt={pay.receipt} onChange={pay.setReceipt} />
           </>
         )}
-        <StreamingConditions />
-        <CheckboxRow checked={pay.acceptService} onChange={pay.setAcceptService}>Leí y acepto las condiciones del servicio</CheckboxRow>
-        <CheckboxRow checked={pay.acceptTerms} onChange={pay.setAcceptTerms}>Acepto los términos y condiciones</CheckboxRow>
+        <ConditionsToggle />
+        <CheckboxRow checked={pay.acceptService && pay.acceptTerms} onChange={v => { pay.setAcceptService(v); pay.setAcceptTerms(v) }}>Acepto los términos y las condiciones del servicio</CheckboxRow>
         <StickySubmit message={message} loading={loading} label={short ? 'Recargar saldo para renovar' : withBalance ? `Renovar con saldo · ${money(renewPrice)}` : 'Enviar renovación'} onClick={() => { if (short) { setMessage(''); setModal('wallet') } else void submitRenewal() }} />
       </div>
     </>

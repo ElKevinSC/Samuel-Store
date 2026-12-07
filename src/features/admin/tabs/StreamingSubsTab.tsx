@@ -13,7 +13,7 @@ export function StreamingSubsTab({ data, drafts }: { data: AdminData; drafts: De
 
       <div className="admin-form" style={{ marginTop: 20 }}>
         <h3>Suscripciones de streaming</h3>
-        <div style={{ maxHeight: '50dvh', overflowY: 'auto' }}>
+        <div>
           {adminSubs.map(({ item, order }) => (
             <AdminSubDetail key={item.id} item={item} order={order} drafts={drafts} />
           ))}
