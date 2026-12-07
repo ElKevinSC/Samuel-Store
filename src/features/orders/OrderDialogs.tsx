@@ -1,5 +1,5 @@
 // Diálogos de pedidos: confirmación, "Mis pedidos" e historial de un usuario (admin).
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { money } from '@/data/catalog'
@@ -8,6 +8,8 @@ import { orderStatusColor, orderStatusLabel } from '@/store/constants'
 import { useStore } from '@/store/StoreProvider'
 import type { Order } from '@/store/types'
 import { isBalanceOrder } from '@/features/wallet/wallet'
+import { formatNit, useInvoicing, type InvoicePref } from '@/features/invoice/invoice'
+import { InvoicePrefBox } from '@/features/invoice/InvoiceFields'
 
 function OrderLines({ o }: { o: Order }) {
   return (
@@ -20,6 +22,13 @@ function OrderLines({ o }: { o: Order }) {
   )
 }
 
+/** Mes en Guatemala, 'YYYY-MM'. */
+const monthOf = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Guatemala' }).slice(0, 7)
+const monthLabel = (m: string) => {
+  const t = new Date(`${m}-15T12:00:00`).toLocaleDateString('es-GT', { month: 'long', year: 'numeric' })
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+
 const contactLabel = (o: Order) => (o.order_items?.[0]?.contact_type === 'whatsapp' ? 'WhatsApp' : 'ID jugador')
 const orderTitle = (o: Order) => o.order_items?.[0]?.game_name || o.products?.game_name || 'Pedido'
 
@@ -28,7 +37,7 @@ function StatusLine({ status }: { status: string }) {
 }
 
 export function OrderDoneDialog() {
-  const { lastOrder, setModal, balance } = useStore()
+  const { lastOrder, setModal, balance, message } = useStore()
   if (lastOrder.paidWithBalance) {
     const delivered = lastOrder.delivered ?? 0
     return (
@@ -43,6 +52,7 @@ export function OrderDoneDialog() {
         </DialogHeader>
         <div className="auth-form">
           {balance !== null && <p>Saldo disponible: <strong>{money(balance)}</strong></p>}
+          {message && <p role="status" style={{ color: '#ffb020', margin: 0 }}>{message}</p>}
           {delivered > 0 ? (
             <button className="button" onClick={() => setModal('my_subs')}>Ver mis cuentas</button>
           ) : (
@@ -70,13 +80,59 @@ export function OrderDoneDialog() {
   )
 }
 
+/** Estado de la factura de un pedido (solo con la facturación encendida). */
+function OrderInvoice({ o, pref, afterStart }: { o: Order; pref: InvoicePref | null; afterStart: boolean }) {
+  if (o.status === 'rejected' || o.status === 'cancelled') return null
+  if (o.invoice_auth) {
+    return (
+      <div className="order-invoice done">
+        <span>🧾 Factura emitida</span>
+        <small>Autorización: {o.invoice_auth} · {o.invoice_nit === 'CF' ? 'Consumidor final' : `${o.invoice_name ?? ''} · NIT ${formatNit(o.invoice_nit)}`}</small>
+      </div>
+    )
+  }
+  // Datos del pedido o, si no tiene, los que el cliente tiene guardados.
+  const nit = o.invoice_nit ?? (afterStart ? pref?.nit : null)
+  if (!nit) return null
+  const name = o.invoice_nit ? o.invoice_name : pref?.name
+  return (
+    <div className="order-invoice">
+      <span>🧾 Factura en proceso</span>
+      <small>{nit === 'CF' ? 'Consumidor final' : `${name ?? ''} · NIT ${formatNit(nit)}`}{o.status === 'completed' ? '' : ' · se emite cuando se entregue el pedido'}</small>
+    </div>
+  )
+}
+
 export function MyOrdersDialog() {
-  const { myOrders, refreshMyOrders } = useStore()
+  const { myOrders, refreshMyOrders, supabase } = useStore()
+  const invoicing = useInvoicing(supabase)
+  const [pref, setPref] = useState<InvoicePref | null>(null)
+  const afterStart = (o: Order) => !!invoicing.since && new Date(o.created_at).toLocaleDateString('en-CA', { timeZone: 'America/Guatemala' }) >= invoicing.since
+  // Un mes a la vez (el más reciente primero) para no bajar por toda la lista.
+  const months = useMemo(() => [...new Set(myOrders.map(o => monthOf(o.created_at)))].sort().reverse(), [myOrders])
+  const [month, setMonth] = useState<string | null>(null)
+  const cur = month && months.includes(month) ? month : months[0] ?? ''
+  const idx = months.indexOf(cur)
+  const shown = myOrders.filter(o => monthOf(o.created_at) === cur)
+  const done = shown.filter(o => o.status === 'completed')
   return (
     <>
       <DialogHeader><DialogTitle>Mis pedidos</DialogTitle></DialogHeader>
       <div style={{ display: 'grid', gap: 10 }}>
-        {myOrders.map(o => (
+        {invoicing.enabled && <InvoicePrefBox sb={supabase} onChanged={setPref} />}
+        {months.length > 0 && (
+          <div className="month-nav">
+            <div className="month-nav-row">
+              <button type="button" className="button secondary small" aria-label="Mes anterior" disabled={idx >= months.length - 1} onClick={() => setMonth(months[idx + 1])}>‹</button>
+              <select aria-label="Elegir mes" value={cur} onChange={e => setMonth(e.target.value)}>
+                {months.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}
+              </select>
+              <button type="button" className="button secondary small" aria-label="Mes siguiente" disabled={idx <= 0} onClick={() => setMonth(months[idx - 1])}>›</button>
+            </div>
+            <p>{shown.length} pedido{shown.length === 1 ? '' : 's'} · Comprado: <strong>{money(done.reduce((t, o) => t + Number(o.amount), 0))}</strong></p>
+          </div>
+        )}
+        {shown.map(o => (
           <div key={o.id} className="order-card">
             <div className="order-card-top">
               <strong>{orderTitle(o).toUpperCase()}</strong>
@@ -89,6 +145,7 @@ export function MyOrdersDialog() {
               <span>Pago</span><strong>{isBalanceOrder(o) ? '💰 Saldo' : '🏦 Depósito'}</strong>
               <span>Total</span><strong className="order-total">{money(Number(o.amount))}</strong>
             </div>
+            {(invoicing.enabled || o.invoice_auth) && <OrderInvoice o={o} pref={pref} afterStart={afterStart(o)} />}
           </div>
         ))}
         {myOrders.length === 0 && <p>No tienes pedidos aún.</p>}

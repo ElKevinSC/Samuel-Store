@@ -101,7 +101,7 @@ export function PurchasesBrowser({ orders, mode, renderStreamDetail, pageSize = 
         placeholder={isAdmin ? '🔍 Cliente, correo, perfil, PIN o plataforma' : '🔍 Correo, perfil, PIN, plataforma o cliente'} />
 
       {waiting > 0 && (
-        <p style={{ fontSize: 13, color: '#ffcc00' }}>⏳ {waiting} pedido{waiting === 1 ? '' : 's'} de streaming en revisión. {isAdmin ? 'Apruébalos en la sección Streaming.' : 'Aparecerán aquí cuando aprobemos el pago.'}</p>
+        <p style={{ fontSize: 13, color: '#ffcc00' }}>⏳ {waiting} pedido{waiting === 1 ? '' : 's'} de streaming en revisión. {isAdmin ? 'Entrégalos en la sección Pedidos.' : 'Aparecerán aquí cuando te los entreguemos.'}</p>
       )}
 
       {/* Cuadrícula de plataformas */}

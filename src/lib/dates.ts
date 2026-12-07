@@ -25,6 +25,21 @@ export function addDays(d: string, n: number): string {
   return t.toISOString().slice(0, 10)
 }
 
+/** Igual que la base de datos: cada 30 días es un mes de calendario (7 dic → 7 ene). */
+export function addPeriod(d: string, days: number): string {
+  if (days <= 0 || days % 30 !== 0) return addDays(d, days)
+  const [y, m, day] = d.slice(0, 10).split('-').map(Number)
+  const months = days / 30
+  const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(day, last))).toISOString().slice(0, 10)
+}
+
+/** "1 mes", "2 meses" o "45 días". */
+export function periodLabel(days: number): string {
+  if (days > 0 && days % 30 === 0) { const n = days / 30; return n === 1 ? '1 mes' : `${n} meses` }
+  return `${days} días`
+}
+
 export function fmtDate(d: string | null | undefined): string {
   if (!d) return '—'
   const [y, m, day] = d.slice(0, 10).split('-')

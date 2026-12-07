@@ -1,5 +1,5 @@
 // Reglas y textos del negocio de streaming (sin React).
-import { addDays, daysLeft, fmtDate, todayGT } from '@/lib/dates'
+import { addPeriod, daysLeft, fmtDate, todayGT } from '@/lib/dates'
 import { EXPIRY_WINDOW_DAYS } from '@/store/constants'
 import type { Delivery, Item, Product, StockRow, StreamType } from '@/store/types'
 
@@ -39,7 +39,7 @@ export function baseDel(it: Item): Delivery {
     password: it.delivery_password ?? '',
     profile: it.delivery_profile ?? '',
     pin: it.delivery_pin ?? '',
-    valid_until: it.valid_until ?? addDays(todayGT(), it.duration_days ?? 30),
+    valid_until: it.valid_until ?? addPeriod(todayGT(), it.duration_days ?? 30),
   }
 }
 

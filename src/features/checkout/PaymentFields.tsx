@@ -12,7 +12,7 @@ export function BankAccountsBox({ banks }: { banks: Bank[] }) {
       {banks.map(b => (
         <div key={b.id} style={{ marginBottom: 10 }}>
           <p>Banco: <strong>{b.bank_name}</strong></p>
-          <p>Cuenta: <strong>{b.account_number}</strong></p>
+          <p>Cuenta{b.account_type ? ` ${b.account_type}` : ''}: <strong>{b.account_number}</strong></p>
           <p>Titular: <strong>{b.account_holder}</strong></p>
         </div>
       ))}

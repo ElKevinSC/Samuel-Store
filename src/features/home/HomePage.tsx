@@ -10,6 +10,7 @@ import { CatalogSection } from '@/features/catalog/CatalogSection'
 import { ResellerInvite } from '@/features/reseller/ResellerInvite'
 import { ResellerPanel } from '@/features/reseller/ResellerPanel'
 import { CustomerExpiringSection } from '@/features/streaming/ExpiringSubscriptions'
+import { ExpiryAlert } from '@/features/streaming/ExpiryAlert'
 import { useStore } from '@/store/StoreProvider'
 
 export function HomePage() {
@@ -18,6 +19,7 @@ export function HomePage() {
     <div className="storefront">
       <SiteHeader />
       <main>
+        {user && !isAdmin && <ExpiryAlert />}
         <HeroSection />
         {user && !isReseller && !isAdmin && <ResellerInvite />}
         {user && !isReseller && !isAdmin && <CustomerExpiringSection />}
