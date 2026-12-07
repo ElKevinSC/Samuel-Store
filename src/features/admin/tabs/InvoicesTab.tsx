@@ -35,6 +35,8 @@ export function InvoicesTab() {
   const [picked, setPicked] = useState<string[]>([])
   const [groupAuth, setGroupAuth] = useState('')
   const [copied, setCopied] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  const [sure, setSure] = useState(false)
 
   const reload = useCallback(async () => {
     const c = await loadInvoicing(supabase, true)
@@ -50,12 +52,15 @@ export function InvoicesTab() {
   const done = useMemo(() => rows.filter(r => r.facturado), [rows])
   const pendingTotal = pending.reduce((t, r) => t + r.total, 0)
 
-  async function toggle(on: boolean) {
+  /** Encender para siempre (no se puede apagar). */
+  async function turnOn() {
+    if (!sure) { setMsg('Marca primero que ya estás inscrito en la SAT.'); return }
     setBusy(true)
-    const { error: e } = await supabase.rpc('admin_set_invoicing', { p_enabled: on })
+    const { error: e } = await supabase.rpc('admin_set_invoicing', { p_enabled: true })
     setBusy(false)
-    if (e) { setMsg(`No se pudo cambiar: ${e.message}`); return }
-    setMsg(on ? 'Facturación encendida. Tus clientes ya ven «¿Necesitas factura?».' : 'Facturación apagada. Tus clientes ya no ven la opción.')
+    if (e) { setMsg(`No se pudo encender: ${e.message}`); return }
+    setConfirming(false)
+    setMsg('Facturación encendida. Desde hoy tus clientes pueden pedir factura.')
     await reload()
   }
 
@@ -97,17 +102,38 @@ export function InvoicesTab() {
     <div className="admin-form invoices-tab">
       <h3>🧾 Facturas</h3>
 
-      <div className="invoice-switch">
-        <div>
-          <strong>{cfg?.enabled ? 'Facturación encendida' : 'Facturación apagada'}</strong>
-          <p>{cfg?.enabled
-            ? `Desde ${fecha(cfg.since)}. Tus clientes pueden pedir factura con NIT o CF.`
-            : 'Tus clientes no ven la opción de factura. Enciéndela cuando ya estés inscrito en la SAT.'}</p>
+      {cfg?.enabled ? (
+        <div className="invoice-switch">
+          <div>
+            <strong>✅ Facturación encendida</strong>
+            <p>Desde {fecha(cfg.since)}. Tus clientes pueden pedir factura con NIT o CF. Ya no se puede apagar.</p>
+          </div>
         </div>
-        <button type="button" className={cfg?.enabled ? 'button secondary small' : 'button small'} disabled={busy || !cfg} onClick={() => { void toggle(!cfg?.enabled) }}>
-          {cfg?.enabled ? 'Apagar' : 'Encender'}
-        </button>
-      </div>
+      ) : confirming ? (
+        <div className="invoice-box">
+          <strong>¿Encender la facturación?</strong>
+          <p className="invoice-note" style={{ fontSize: 13 }}>
+            Desde hoy, cada pedido entregado aparecerá aquí para facturarlo y a tus clientes se les preguntará una vez si quieren factura.
+            <strong> Una vez encendida no se puede apagar.</strong>
+          </p>
+          <label style={{ display: 'flex', flexDirection: 'row', gap: 10, alignItems: 'center', fontSize: 14 }}>
+            <input type="checkbox" checked={sure} onChange={e => { setSure(e.target.checked); setMsg('') }} style={{ width: 22, height: 22, margin: 0 }} />
+            <span>Ya estoy inscrito en la SAT y habilitado para emitir FEL</span>
+          </label>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="button secondary small" onClick={() => { setConfirming(false); setSure(false); setMsg('') }}>Todavía no</button>
+            <button type="button" className="button small" disabled={busy} onClick={() => { void turnOn() }}>Sí, encender para siempre</button>
+          </div>
+        </div>
+      ) : (
+        <div className="invoice-switch">
+          <div>
+            <strong>Facturación apagada</strong>
+            <p>Tus clientes no ven la opción de factura. Enciéndela cuando ya estés inscrito en la SAT.</p>
+          </div>
+          <button type="button" className="button small" disabled={busy || !cfg} onClick={() => setConfirming(true)}>Encender</button>
+        </div>
+      )}
 
       {msg && <p role="status" style={{ color: '#00a3ff', margin: 0 }}>{msg}</p>}
 

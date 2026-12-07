@@ -4,7 +4,8 @@
 -- 1. Facturación: el cliente puede pedir factura (NIT o CF) y tú marcas
 --    cada pedido entregado como facturado con el número de autorización
 --    de la SAT. Empieza APAGADA: la enciendes en Admin → Facturas cuando
---    ya estés inscrito. Mientras esté apagada, la tienda funciona igual.
+--    ya estés inscrito (una vez encendida ya no se apaga). Mientras esté
+--    apagada, la tienda funciona igual.
 -- 2. Hoja de Google: pestañas Recargas y Facturación.
 --
 -- Solo agrega columnas y funciones nuevas; no cambia pedidos, saldos ni
@@ -52,14 +53,18 @@ $$;
 revoke all on function public.ss_invoicing() from public;
 grant execute on function public.ss_invoicing() to anon, authenticated;
 
--- Encender o apagar (solo administrador). La primera vez que se enciende
--- se guarda la fecha: los pedidos de antes no aparecen como "por facturar".
+-- Encender (solo administrador, cuando ya estés inscrito en la SAT). Una vez
+-- encendida NO se puede apagar. Se guarda la fecha: los pedidos de antes no
+-- aparecen como "por facturar".
 create or replace function public.admin_set_invoicing(p_enabled boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_cur jsonb; v_new jsonb;
 begin
   if not public.ss_is_admin() then raise exception 'Solo el administrador puede hacer esto.'; end if;
   v_cur := public.ss_invoicing();
+  if coalesce((v_cur->>'enabled')::boolean, false) and not coalesce(p_enabled, false) then
+    raise exception 'La facturación ya está encendida y no se puede apagar.';
+  end if;
   v_new := jsonb_build_object(
     'enabled', coalesce(p_enabled, false),
     'since', coalesce(v_cur->>'since', case when p_enabled then ((now() at time zone 'America/Guatemala')::date)::text end));
