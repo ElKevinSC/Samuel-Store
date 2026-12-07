@@ -5,7 +5,7 @@ import { InventoryTab } from '@/features/inventory/InventoryTab'
 import { STREAM_TYPE_LABEL } from '@/features/streaming/streaming'
 import { AdminWalletTab, useAdminWallet } from '@/features/wallet/AdminWalletTab'
 import { money } from '@/data/catalog'
-import { daysLeft, todayGT } from '@/lib/dates'
+import { todayGT } from '@/lib/dates'
 import { useStore } from '@/store/StoreProvider'
 import type { AdminTab } from '@/store/types'
 import { useProfit } from './profit'
@@ -44,13 +44,12 @@ export function AdminPanel() {
   const todayProfit = useProfit(supabase, today, today)
 
   const lowStock = useMemo(() => summarizeInventory(inventory ?? []).filter(s => s.available <= 2), [inventory])
-  const expired = data.expiringSubs.filter(s => daysLeft(s.item.valid_until ?? '') < 0).length
   const lateOrders = data.pendingOrders.filter(o => Date.now() - new Date(o.created_at).getTime() > 3600000).length
   const soldToday = useMemo(() => orders.filter(o => o.status === 'completed' && new Date(o.completed_at || o.created_at).toLocaleDateString('en-CA', { timeZone: 'America/Guatemala' }) === today)
     .reduce((t, o) => t + Number(o.amount), 0), [orders, today])
 
   const badge = (id: AdminTab) => {
-    const n = id === 'pedidos' ? data.pendingOrders.length : id === 'suscripciones' ? data.expiringSubs.length : id === 'inventario' ? lowStock.length
+    const n = id === 'pedidos' ? data.pendingOrders.length : id === 'suscripciones' ? data.toRevoke.length + data.dueSoon.length : id === 'inventario' ? lowStock.length
       : id === 'saldo' ? wallet.pending.length : id === 'revendedores' ? data.pendingResellers.length : 0
     return n > 0 ? ` (${n})` : ''
   }
@@ -94,9 +93,14 @@ export function AdminPanel() {
                 💰 {wallet.pending.length} recarga{wallet.pending.length === 1 ? '' : 's'} de saldo por aprobar ({money(wallet.pending.reduce((t, x) => t + x.amount, 0))})
               </button>
             )}
-            {data.expiringSubs.length > 0 && (
+            {data.toRevoke.length > 0 && (
               <button type="button" className="button secondary small alert-btn" onClick={() => goTo('suscripciones')}>
-                ⏰ {data.expiringSubs.length} cuenta{data.expiringSubs.length === 1 ? '' : 's'} vence{data.expiringSubs.length === 1 ? '' : 'n'} en 5 días o menos{expired > 0 ? ` · ${expired} ya vencida${expired === 1 ? '' : 's'}` : ''}
+                🔴 {data.toRevoke.length} cuenta{data.toRevoke.length === 1 ? '' : 's'} vencida{data.toRevoke.length === 1 ? '' : 's'}: quitar acceso
+              </button>
+            )}
+            {data.dueSoon.length > 0 && (
+              <button type="button" className="button secondary small alert-btn" onClick={() => goTo('suscripciones')}>
+                ⏰ {data.dueSoon.length} cuenta{data.dueSoon.length === 1 ? '' : 's'} vence{data.dueSoon.length === 1 ? '' : 'n'} hoy o mañana
               </button>
             )}
             {lowStock.length > 0 && (
@@ -109,7 +113,7 @@ export function AdminPanel() {
                 👥 {data.pendingResellers.length} solicitud{data.pendingResellers.length === 1 ? '' : 'es'} de revendedor nueva{data.pendingResellers.length === 1 ? '' : 's'}
               </button>
             )}
-            {data.pendingOrders.length === 0 && wallet.pending.length === 0 && data.expiringSubs.length === 0 && lowStock.length === 0 && data.pendingResellers.length === 0 && (
+            {data.pendingOrders.length === 0 && wallet.pending.length === 0 && data.toRevoke.length === 0 && data.dueSoon.length === 0 && lowStock.length === 0 && data.pendingResellers.length === 0 && (
               <p style={{ opacity: 0.8 }}>Todo al día. 👌</p>
             )}
           </div>

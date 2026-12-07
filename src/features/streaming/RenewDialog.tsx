@@ -2,7 +2,7 @@ import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/di
 import { money } from '@/data/catalog'
 import { BankAccountsBox, CheckboxRow, ReceiptPicker, StickySubmit } from '@/features/checkout/PaymentFields'
 import type { PaymentDraft } from '@/features/checkout/usePaymentDraft'
-import { fmtDate } from '@/lib/dates'
+import { addPeriod, fmtDate, periodLabel } from '@/lib/dates'
 import { receiptProblem, removeReceipt, uploadReceipt } from '@/lib/receipts'
 import { useStore } from '@/store/StoreProvider'
 import { ConditionsToggle } from './StreamingConditions'
@@ -97,7 +97,7 @@ export function RenewDialog({ pay }: { pay: PaymentDraft }) {
         <DialogDescription>{balance !== null ? 'Se paga con tu saldo y los días se suman al instante.' : 'Deposita el monto y adjunta tu comprobante.'}</DialogDescription>
       </DialogHeader>
       <div className="auth-form">
-        <p>Vence el {fmtDate(renewItem.valid_until)}. La renovación suma {renewItem.duration_days ?? renewProduct?.duration_days ?? 30} días.</p>
+        <p>Vence el {fmtDate(renewItem.valid_until)}. La renovación suma {periodLabel(renewItem.duration_days ?? renewProduct?.duration_days ?? 30)}{renewItem.valid_until ? `: nuevo vencimiento ${fmtDate(addPeriod(renewItem.valid_until, renewItem.duration_days ?? renewProduct?.duration_days ?? 30))}` : ''}.</p>
         <p><strong>{withBalance ? 'Total a pagar' : 'Total a depositar'}: {money(renewPrice)}</strong></p>
         <PayMethodPicker total={renewPrice} />
         {short ? null : withBalance ? (

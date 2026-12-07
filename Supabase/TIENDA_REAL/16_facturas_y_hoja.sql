@@ -9,6 +9,9 @@
 -- 2. Hoja de Google: pestañas Recargas y Facturación.
 -- 3. Panel: ganancia en Ventas, costo en Productos y tipo de cuenta en
 --    Bancos (monetaria o ahorro). La ganancia necesita el archivo 11.
+-- 4. Streaming por meses de calendario: 30 días = 1 mes (del 7 de
+--    diciembre al 7 de enero), 60 = 2 meses, 90 = 3 meses. Aplica a
+--    entregas y renovaciones nuevas; no cambia las fechas que ya existen.
 --
 -- Solo agrega columnas y funciones nuevas; no cambia pedidos, saldos ni
 -- precios existentes. Necesita los archivos 4 y 12. Se puede repetir.
@@ -421,6 +424,35 @@ end;
 $$;
 revoke all on function public.admin_set_product_cost(uuid, numeric) from public, anon;
 grant execute on function public.admin_set_product_cost(uuid, numeric) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 6. Streaming por meses de calendario
+--    Las funciones de entrega y renovación suman días (30, 60, 90...).
+--    Este paso, justo antes de guardar, cambia cada bloque de 30 días por
+--    un mes de calendario: 7 dic + 30 días = 6 ene  →  7 ene.
+--    Fin de mes: 31 ene + 1 mes = 28 feb (o 29 en año bisiesto).
+-- ---------------------------------------------------------------------
+create or replace function public.ss_calendar_months()
+returns trigger language plpgsql set search_path = '' as $$
+declare
+  v_base date;
+  v_days integer;
+begin
+  if new.category is distinct from 'Streaming' or new.valid_until is null then return new; end if;
+  if tg_op = 'UPDATE' and new.valid_until is not distinct from old.valid_until then return new; end if;
+  -- Entrega: se cuenta desde hoy. Renovación: desde el vencimiento anterior.
+  v_base := case when tg_op = 'UPDATE' and old.valid_until is not null then old.valid_until
+                 else (now() at time zone 'America/Guatemala')::date end;
+  v_days := new.valid_until - v_base;
+  if v_days > 0 and v_days % 30 = 0 then
+    new.valid_until := (v_base + make_interval(months => v_days / 30))::date;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists zz_ss_calendar_months on public.order_items;
+create trigger zz_ss_calendar_months before insert or update of valid_until on public.order_items
+  for each row execute function public.ss_calendar_months();
 
 commit;
 

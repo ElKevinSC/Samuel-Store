@@ -110,6 +110,11 @@ export function useAdminData() {
     [adminSubs],
   )
 
+  /** Ya vencidas y con acceso: hay que quitarlo. Las más viejas primero. */
+  const toRevoke = useMemo(() => adminSubs.filter(s => daysLeft(s.item.valid_until ?? '') < 0), [adminSubs])
+  /** Vencen hoy o mañana (lo más urgente; de 2 a 5 días se avisa solo al cliente). */
+  const dueSoon = useMemo(() => adminSubs.filter(s => { const d = daysLeft(s.item.valid_until ?? ''); return d >= 0 && d <= 1 }), [adminSubs])
+
   /** Suscripciones con una renovación esperando aprobación. */
   const pendingRenewalOf = useMemo(() => {
     const set = new Set<string>()
@@ -146,7 +151,7 @@ export function useAdminData() {
 
   return {
     pendingOrders, pendingResellers, resellers, salesStats, usersWithOrders, itemsById, userStats, activeSubsByUser,
-    allSubs, subsByItemId, adminSubs, revokedCount, expiringSubs, pendingRenewalOf, productsById,
+    allSubs, subsByItemId, adminSubs, revokedCount, expiringSubs, toRevoke, dueSoon, pendingRenewalOf, productsById,
     contactRows, productGroups,
   }
 }

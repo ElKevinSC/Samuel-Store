@@ -5,7 +5,7 @@ import { RefreshCw } from 'lucide-react'
 import { money } from '@/data/catalog'
 import { inventoryNeeds } from '@/features/inventory/inventory'
 import { deliveryText } from '@/features/streaming/streaming'
-import { fmtDate } from '@/lib/dates'
+import { addPeriod, fmtDate, periodLabel } from '@/lib/dates'
 import { waLinkTo } from '@/lib/whatsapp'
 import { useStore } from '@/store/StoreProvider'
 import { isBalanceOrder } from '@/features/wallet/wallet'
@@ -168,7 +168,7 @@ export function PendingOrdersTab({ data, drafts, onGoInventory }: Props) {
                 return (
                   <p key={it.id} style={{ color: '#ffcc00' }}>
                     {renewals.length > 1 && <strong>{it.game_name} · {orig?.delivery_profile || '—'}{orig?.delivery_email ? ` (${orig.delivery_email})` : ''}: </strong>}
-                    Vence actualmente: {fmtDate(orig?.valid_until)}. Al aprobar se suman {it.duration_days ?? 30} días.
+                    Vence actualmente: {fmtDate(orig?.valid_until)}. Al aprobar se suma {periodLabel(it.duration_days ?? 30)}{orig?.valid_until ? ` (nuevo vencimiento: ${fmtDate(addPeriod(orig.valid_until, it.duration_days ?? 30))})` : ''}.
                   </p>
                 )
               })}

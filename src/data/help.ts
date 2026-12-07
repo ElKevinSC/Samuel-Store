@@ -1,7 +1,7 @@
 // Textos de la sección "Cómo comprar" y preguntas frecuentes.
 
 export const HOW_TO: [string, string][] = [
-  ['Recarga saldo', 'Deposita la cantidad que quieras a una de nuestras cuentas y sube tu comprobante en Mi saldo. Lo aprobamos y se suma a tu saldo.'],
+  ['Recarga saldo', 'Deposita la cantidad que quieras a una de nuestras cuentas y mándanos la foto del comprobante por WhatsApp desde Mi saldo. Lo verificamos y se suma a tu saldo.'],
   ['Elige y paga', 'Agrega al carrito lo que necesitas y paga con tu saldo, sin subir comprobante en cada pedido.'],
   ['Recibe', 'Las cuentas de streaming con inventario aparecen al instante en Mis suscripciones. Las recargas de juegos te las hacemos lo antes posible.'],
 ]
