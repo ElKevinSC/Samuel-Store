@@ -5,8 +5,8 @@ import { StreamingConditions } from '@/features/streaming/StreamingConditions'
 import { receiptProblem, removeReceipt, uploadReceipt } from '@/lib/receipts'
 import { STORE_WHATSAPP } from '@/lib/whatsapp'
 import { PayMethodPicker, usePayMethod } from '@/features/wallet/PayMethodPicker'
-import { invoiceProblem, saveOrderInvoice, useInvoicing } from '@/features/invoice/invoice'
-import { InvoiceFields, useInvoiceDraft } from '@/features/invoice/InvoiceFields'
+import { emptyInvoice, invoiceProblem, saveOrderInvoice, useInvoicing, type InvoiceDraft } from '@/features/invoice/invoice'
+import { InvoiceChoice } from '@/features/invoice/InvoiceFields'
 import { useStore } from '@/store/StoreProvider'
 import { BankAccountsBox, CheckboxRow, ReceiptPicker, StickySubmit } from './PaymentFields'
 import type { PaymentDraft } from './usePaymentDraft'
@@ -27,7 +27,7 @@ export function CheckoutDialog({ pay }: { pay: PaymentDraft }) {
   const [showConditions, setShowConditions] = useState(false)
   // Factura (solo si está encendida en Admin → Facturas).
   const invoicing = useInvoicing(supabase)
-  const [invoice, setInvoice] = useInvoiceDraft(supabase, invoicing.enabled && !!user)
+  const [invoice, setInvoice] = useState<InvoiceDraft>(emptyInvoice)
   useEffect(() => {
     if (!user) return
     void supabase.from('profiles').select('whatsapp').eq('id', user.id).maybeSingle()
@@ -201,7 +201,7 @@ export function CheckoutDialog({ pay }: { pay: PaymentDraft }) {
             </label>
           )}
 
-          {invoicing.enabled && <InvoiceFields draft={invoice} onChange={setInvoice} total={cartTotal} />}
+          {invoicing.enabled && user && <InvoiceChoice sb={supabase} draft={invoice} onChange={setInvoice} total={cartTotal} />}
 
           <CheckboxRow checked={accept} onChange={v => { setAccept(v); pay.setAcceptTerms(v); pay.setAcceptService(v) }}>
             Acepto los <button type="button" onClick={() => setModal('terms')} style={{ textDecoration: 'underline' }}>términos</button>

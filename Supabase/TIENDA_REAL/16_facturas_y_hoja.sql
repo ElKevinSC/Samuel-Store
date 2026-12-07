@@ -34,9 +34,11 @@ alter table public.orders
   add column if not exists invoice_name text,
   add column if not exists invoice_auth text,
   add column if not exists invoiced_at timestamptz;
+-- invoice_asked: ya se le preguntó una vez (diga que sí o que no, no se le vuelve a preguntar).
 alter table public.profiles
   add column if not exists invoice_nit text,
-  add column if not exists invoice_name text;
+  add column if not exists invoice_name text,
+  add column if not exists invoice_asked boolean not null default false;
 
 create index if not exists orders_invoice_pending_idx on public.orders (completed_at)
   where status = 'completed' and invoice_auth is null;
@@ -83,14 +85,41 @@ begin
 end;
 $$;
 
--- Mis datos de factura guardados (para llenar la casilla solo)
+-- Mi preferencia de factura: asked = ya respondió; nit vacío = no quiere factura.
 create or replace function public.my_invoice_defaults()
 returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('nit', p.invoice_nit, 'name', p.invoice_name)
+  select jsonb_build_object('nit', p.invoice_nit, 'name', p.invoice_name, 'asked', p.invoice_asked)
   from public.profiles p where p.id = auth.uid();
 $$;
 revoke all on function public.my_invoice_defaults() from public, anon;
 grant execute on function public.my_invoice_defaults() to authenticated;
+
+-- El cliente responde "sí, quiero factura" (con NIT o CF) o "no, gracias".
+-- Se puede cambiar cuando quiera desde Mis pedidos. Los pedidos entregados
+-- que todavía no tienen factura usan lo que tenga guardado.
+create or replace function public.set_invoice_pref(p_want boolean, p_nit text, p_name text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := auth.uid();
+  v_nit text;
+  v_name text := left(trim(coalesce(p_name, '')), 120);
+begin
+  if v_uid is null then raise exception 'Debes iniciar sesión.'; end if;
+  if coalesce(p_want, false) then
+    v_nit := public.ss_clean_nit(p_nit);
+    if v_nit = 'CF' then v_name := coalesce(nullif(v_name, ''), 'Consumidor final');
+    elsif v_name = '' then raise exception 'Escribe el nombre que va en la factura.';
+    end if;
+  else
+    v_nit := null; v_name := null;
+  end if;
+  perform public.ss_act_as_system();
+  update public.profiles set invoice_nit = v_nit, invoice_name = v_name, invoice_asked = true where id = v_uid;
+  return jsonb_build_object('nit', v_nit, 'name', v_name, 'asked', true);
+end;
+$$;
+revoke all on function public.set_invoice_pref(boolean, text, text) from public, anon;
+grant execute on function public.set_invoice_pref(boolean, text, text) to authenticated;
 
 -- El cliente pide factura para un pedido suyo (también sirve para
 -- renovaciones ya entregadas). Guarda los datos para la próxima vez.
@@ -124,7 +153,7 @@ begin
 
   perform public.ss_act_as_system();
   update public.orders set invoice_nit = v_nit, invoice_name = v_name where id = v_order.id;
-  update public.profiles set invoice_nit = v_nit, invoice_name = v_name where id = v_uid;
+  update public.profiles set invoice_nit = v_nit, invoice_name = v_name, invoice_asked = true where id = v_uid;
   return jsonb_build_object('nit', v_nit, 'name', v_name);
 end;
 $$;

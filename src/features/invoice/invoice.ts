@@ -64,13 +64,28 @@ export async function saveOrderInvoice(sb: Supabase, orderId: string, d: Invoice
   return error ? error.message : null
 }
 
-/** Datos guardados del cliente para llenar la casilla. */
-export async function myInvoiceDefaults(sb: Supabase): Promise<InvoiceDraft | null> {
+export type InvoicePref = { asked: boolean; nit: string | null; name: string | null }
+
+/** Lo que el cliente respondió: si ya se le preguntó y con qué datos quiere factura. */
+export async function myInvoicePref(sb: Supabase): Promise<InvoicePref | null> {
   const { data, error } = await sb.rpc('my_invoice_defaults')
   if (error || !data) return null
-  const d = data as { nit?: string | null; name?: string | null }
-  if (!d.nit) return null
-  return d.nit === 'CF'
-    ? { want: true, kind: 'cf', nit: '', name: '' }
-    : { want: true, kind: 'nit', nit: d.nit, name: d.name ?? '' }
+  const d = data as { nit?: string | null; name?: string | null; asked?: boolean }
+  return { asked: d.asked === true, nit: d.nit ?? null, name: d.name ?? null }
+}
+
+/** Borrador listo para comprar a partir de lo guardado. */
+export function draftFromPref(p: InvoicePref | null): InvoiceDraft {
+  if (!p?.nit) return { ...emptyInvoice }
+  return p.nit === 'CF' ? { want: true, kind: 'cf', nit: '', name: '' } : { want: true, kind: 'nit', nit: p.nit, name: p.name ?? '' }
+}
+
+/** Guarda la respuesta: quiere factura (con estos datos) o no. Devuelve el error o null. */
+export async function saveInvoicePref(sb: Supabase, d: InvoiceDraft): Promise<string | null> {
+  const { error } = await sb.rpc('set_invoice_pref', {
+    p_want: d.want,
+    p_nit: d.want ? (d.kind === 'cf' ? 'CF' : cleanNit(d.nit)) : null,
+    p_name: d.want && d.kind === 'nit' ? d.name.trim() : '',
+  })
+  return error ? error.message : null
 }
