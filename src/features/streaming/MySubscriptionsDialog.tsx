@@ -6,7 +6,7 @@ import type { PaymentDraft } from '@/features/checkout/usePaymentDraft'
 import { PurchasesBrowser } from '@/features/purchases/PurchasesBrowser'
 import { useStore } from '@/store/StoreProvider'
 import type { Item } from '@/store/types'
-import { StreamingConditions } from './StreamingConditions'
+import { ConditionsToggle } from './StreamingConditions'
 import { SubscriptionCard } from './SubscriptionCard'
 import { useRenewable } from './RenewManyDialog'
 import { useMySubscriptions } from './useMySubscriptions'
@@ -37,7 +37,8 @@ export function MySubscriptionsDialog({ pay }: { pay: PaymentDraft }) {
         </DialogDescription>
       </DialogHeader>
 
-      <div style={{ maxHeight: '68dvh', overflowY: 'auto', display: 'grid', gap: 12 }}>
+      {/* Sin scroll propio: la ventana completa es la que se desliza. */}
+      <div style={{ display: 'grid', gap: 12, minWidth: 0 }}>
         {renewable.length >= 2 && (
           <button type="button" className="button small" onClick={() => { setMessage(''); setModal('renew_many') }}>
             <RefreshCw size={14} /> Renovar varias a la vez ({renewable.length}) · {money(renewableTotal)}
@@ -51,7 +52,7 @@ export function MySubscriptionsDialog({ pay }: { pay: PaymentDraft }) {
           )}
         />
         <button type="button" className="button secondary small" onClick={() => { void refreshMyOrders() }}><RefreshCw size={14} /> Actualizar</button>
-        <StreamingConditions />
+        <ConditionsToggle />
       </div>
     </>
   )

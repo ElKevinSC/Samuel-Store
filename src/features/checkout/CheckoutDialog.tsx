@@ -192,7 +192,7 @@ export function CheckoutDialog({ pay }: { pay: PaymentDraft }) {
             Acepto los <button type="button" onClick={() => setModal('terms')} style={{ textDecoration: 'underline' }}>términos</button>
             {cartIsStreaming && <> y las <button type="button" onClick={() => setShowConditions(v => !v)} style={{ textDecoration: 'underline' }}>condiciones del servicio</button></>}
           </CheckboxRow>
-          {showConditions && cartIsStreaming && <StreamingConditions />}
+          {showConditions && cartIsStreaming && <StreamingConditions plain />}
 
           {short && <p style={{ color: '#ff6b6b', fontSize: 17, margin: 0 }}>Te faltan {money(-after)} de saldo.</p>}
           {message && <p role="status" style={{ color: '#00a3ff', margin: 0 }}>{message}</p>}

@@ -10,7 +10,7 @@ import { receiptProblem, removeReceipt, uploadReceipt } from '@/lib/receipts'
 import { EXPIRY_WINDOW_DAYS } from '@/store/constants'
 import { useStore } from '@/store/StoreProvider'
 import type { Item, Product } from '@/store/types'
-import { StreamingConditions } from './StreamingConditions'
+import { ConditionsToggle } from './StreamingConditions'
 import { useMySubscriptions } from './useMySubscriptions'
 import { PayMethodPicker, usePayMethod } from '@/features/wallet/PayMethodPicker'
 
@@ -165,7 +165,7 @@ export function RenewManyDialog({ pay }: { pay: PaymentDraft }) {
                 <ReceiptPicker receipt={pay.receipt} onChange={pay.setReceipt} />
               </>
             )}
-            <StreamingConditions />
+            <ConditionsToggle />
             <CheckboxRow checked={pay.acceptService} onChange={pay.setAcceptService}>Leí y acepto las condiciones del servicio</CheckboxRow>
             <CheckboxRow checked={pay.acceptTerms} onChange={pay.setAcceptTerms}>Acepto los términos y condiciones</CheckboxRow>
             <StickySubmit message={message} loading={loading}
