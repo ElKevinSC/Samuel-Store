@@ -16,7 +16,7 @@ export function ExpiringAccounts({ data }: { data: AdminData }) {
       <p style={{ fontSize: 12, opacity: 0.8 }}>
         Cuentas que vencen en {EXPIRY_WINDOW_DAYS} días o menos, y las vencidas que siguen activas. Cuando no renueven, quita el acceso para volver a venderla.
       </p>
-      <div style={{ maxHeight: '55dvh', overflowY: 'auto' }}>
+      <div>
         {expiringSubs.map(({ item, order }) => {
           const left = daysLeft(item.valid_until ?? '')
           const renewing = pendingRenewalOf.has(item.id)

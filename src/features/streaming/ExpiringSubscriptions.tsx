@@ -47,7 +47,7 @@ export function ExpiringSubscriptions({ variant }: Props) {
           <RefreshCw size={14} /> Renovar varias a la vez ({renewable.length})
         </button>
       )}
-      <div style={{ maxHeight: '55dvh', overflowY: 'auto' }}>
+      <div>
         {expiring.map(it => {
           const left = daysLeft(it.valid_until ?? '')
           const waiting = pendingRenewals.has(it.id)

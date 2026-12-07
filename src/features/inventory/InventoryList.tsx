@@ -91,7 +91,7 @@ export function InventoryList({ data }: { data: AdminData }) {
         <input placeholder="Buscar correo o perfil" value={search} onChange={e => setSearch(e.target.value)} />
       </div>
 
-      <div style={{ maxHeight: '65dvh', overflowY: 'auto', marginTop: 10 }}>
+      <div style={{ marginTop: 10 }}>
         {visible.map(a => {
           const badge = STATUS_LABEL[a.status]
           const sub = a.assigned_item_id ? subsByItemId.get(a.assigned_item_id) : undefined

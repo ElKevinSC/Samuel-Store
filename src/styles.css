@@ -231,3 +231,11 @@
 .conditions-toggle summary{cursor:pointer;font-weight:700;font-size:14px;color:#9fd8ff;list-style:none}
 .conditions-toggle summary::-webkit-details-marker{display:none}
 .conditions-toggle[open] summary{margin-bottom:10px}
+/* Mis pedidos en tarjetas */
+.order-card{background:#0a1220;border:1px solid #1d3a55;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.order-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.order-badge{font-size:12px;font-weight:700;border:1px solid;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.order-card-rows{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+.order-card-rows span{opacity:.7}
+.order-card-rows strong{text-align:right;word-break:break-all}
+.order-total{color:#31d6ff;font-size:16px}

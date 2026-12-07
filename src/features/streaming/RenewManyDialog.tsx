@@ -121,9 +121,10 @@ export function RenewManyDialog({ pay }: { pay: PaymentDraft }) {
     <>
       <DialogHeader>
         <DialogTitle>Renovar varias cuentas</DialogTitle>
-        <DialogDescription>Elige las cuentas, haz un solo depósito por el total y adjunta un solo comprobante.</DialogDescription>
+        <DialogDescription>{balance !== null ? 'Elige las cuentas y págalas juntas con tu saldo. Los días se suman al instante.' : 'Elige las cuentas, haz un solo depósito por el total y adjunta un solo comprobante.'}</DialogDescription>
       </DialogHeader>
       <div className="auth-form">
+        <button type="button" className="button secondary small" style={{ justifySelf: 'start' }} onClick={() => { setMessage(''); setModal('my_subs') }}>← Volver a Mis suscripciones</button>
         {renewable.length === 0 ? (
           <p>No tienes cuentas para renovar en este momento. Se pueden renovar de {EXPIRY_WINDOW_DAYS} a 1 días antes de que venzan.</p>
         ) : (
@@ -134,7 +135,7 @@ export function RenewManyDialog({ pay }: { pay: PaymentDraft }) {
                 {chosen.length === renewable.length ? 'Quitar todas' : 'Marcar todas'}
               </button>
             </div>
-            <div role="group" aria-label="Cuentas a renovar" style={{ display: 'grid', gap: 6, maxHeight: '38dvh', overflowY: 'auto' }}>
+            <div role="group" aria-label="Cuentas a renovar" style={{ display: 'grid', gap: 6 }}>
               {renewable.map(({ item: it, price, left }) => {
                 const on = !unchecked.has(it.id)
                 return (
@@ -166,14 +167,12 @@ export function RenewManyDialog({ pay }: { pay: PaymentDraft }) {
               </>
             )}
             <ConditionsToggle />
-            <CheckboxRow checked={pay.acceptService} onChange={pay.setAcceptService}>Leí y acepto las condiciones del servicio</CheckboxRow>
-            <CheckboxRow checked={pay.acceptTerms} onChange={pay.setAcceptTerms}>Acepto los términos y condiciones</CheckboxRow>
+            <CheckboxRow checked={pay.acceptService && pay.acceptTerms} onChange={v => { pay.setAcceptService(v); pay.setAcceptTerms(v) }}>Acepto los términos y las condiciones del servicio</CheckboxRow>
             <StickySubmit message={message} loading={loading}
               label={!chosen.length ? 'Elige al menos una cuenta' : short ? 'Recargar saldo para renovar' : withBalance ? `Renovar ${chosen.length} con saldo · ${money(total)}` : `Enviar renovación (${chosen.length}) · ${money(total)}`}
               onClick={() => { if (short) { setMessage(''); setModal('wallet') } else void submit() }} />
           </>
         )}
-        <button type="button" className="button secondary small" onClick={() => { setMessage(''); setModal('my_subs') }}>← Volver a Mis suscripciones</button>
       </div>
     </>
   )

@@ -4,7 +4,7 @@ import { useStore } from '@/store/StoreProvider'
 
 function Sections({ sections }: { sections: [string, string][] }) {
   return (
-    <div style={{ maxHeight: '60dvh', overflowY: 'auto', fontSize: 14, lineHeight: 1.5 }}>
+    <div style={{ fontSize: 14, lineHeight: 1.5 }}>
       {sections.map(([title, text]) => <p key={title} style={{ marginBottom: 10 }}><strong>{title}</strong><br />{text}</p>)}
       <p style={{ fontSize: 12, opacity: 0.7 }}>{LEGAL_UPDATED}</p>
     </div>

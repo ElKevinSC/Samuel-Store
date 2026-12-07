@@ -75,14 +75,20 @@ export function MyOrdersDialog() {
   return (
     <>
       <DialogHeader><DialogTitle>Mis pedidos</DialogTitle></DialogHeader>
-      <div>
+      <div style={{ display: 'grid', gap: 10 }}>
         {myOrders.map(o => (
-          <div key={o.id} style={{ borderBottom: '1px solid #333', padding: '10px 0' }}>
-            <p><strong>{orderTitle(o)}</strong></p>
+          <div key={o.id} className="order-card">
+            <div className="order-card-top">
+              <strong>{orderTitle(o).toUpperCase()}</strong>
+              <span className="order-badge" style={{ color: orderStatusColor(o.status), borderColor: orderStatusColor(o.status) }}>{orderStatusLabel(o.status)}</span>
+            </div>
             <OrderLines o={o} />
-            <p>{contactLabel(o)}: <strong>{o.player_id}</strong></p>
-            <p>Total: <strong>{money(Number(o.amount))}</strong> | {new Date(o.created_at).toLocaleDateString()}{isBalanceOrder(o) && ' · 💰 Pagado con saldo'}</p>
-            <StatusLine status={o.status} />
+            <div className="order-card-rows">
+              <span>{contactLabel(o)}</span><strong>{o.player_id}</strong>
+              <span>Fecha</span><strong>{new Date(o.created_at).toLocaleDateString('es-GT')}</strong>
+              <span>Pago</span><strong>{isBalanceOrder(o) ? '💰 Saldo' : '🏦 Depósito'}</strong>
+              <span>Total</span><strong className="order-total">{money(Number(o.amount))}</strong>
+            </div>
           </div>
         ))}
         {myOrders.length === 0 && <p>No tienes pedidos aún.</p>}

@@ -87,7 +87,7 @@ export function PurchasesBrowser({ orders, mode, renderStreamDetail, pageSize = 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       {/* Filtros */}
-      <div role="group" aria-label="Filtrar" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
+      <div role="group" aria-label="Filtrar" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {STREAM_FILTERS.filter(([f]) => f === 'all' || f === 'recent' || streamCount(f) > 0).map(([f, label]) => (
           <button key={f} type="button" aria-pressed={sFilter === f} {...chip(sFilter === f)} onClick={() => pickStream(f)}>{label} ({streamCount(f)})</button>
         ))}
