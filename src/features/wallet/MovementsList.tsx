@@ -1,7 +1,8 @@
-// Movimientos de saldo del admin: por día, con filtros, búsqueda y totales.
+// Movimientos de saldo (admin y cliente): por mes, agrupados en días recientes,
+// semanas y meses, con filtros y totales.
 import { useMemo, useState } from 'react'
 import { money } from '@/data/catalog'
-import { gtDate, todayGT, addDays } from '@/lib/dates'
+import { gtDate, todayGT, addDays, prevMonthKey } from '@/lib/dates'
 import type { WalletMovement } from './wallet'
 
 type Filter = 'todos' | 'recargas' | 'compras' | 'devoluciones' | 'quitado'
@@ -24,115 +25,155 @@ function noteOf(m: WalletMovement): string {
   return n
 }
 
-function dayTitle(day: string): string {
-  const today = todayGT()
-  if (day === today) return 'Hoy'
-  if (day === addDays(today, -1)) return 'Ayer'
-  const t = new Date(`${day}T12:00:00`).toLocaleDateString('es-GT', { weekday: 'long', day: 'numeric', month: 'long' })
-  return t.charAt(0).toUpperCase() + t.slice(1)
-}
-
 const time = (iso: string) => new Date(iso).toLocaleTimeString('es-GT', { timeZone: 'America/Guatemala', hour: 'numeric', minute: '2-digit' })
 const norm = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-const PAGE = 40
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+const monthName = (m: string) => cap(new Date(`${m}-15T12:00:00`).toLocaleDateString('es-GT', { month: 'long', year: 'numeric' }))
+const daysAgo = (day: string) => Math.round((Date.parse(`${todayGT()}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86400000)
+
+/** Lunes de la semana de un día (AAAA-MM-DD). */
+function mondayOf(day: string): string {
+  const d = new Date(`${day}T12:00:00Z`)
+  return addDays(day, -((d.getUTCDay() + 6) % 7))
+}
+
+/**
+ * Agrupa: los últimos 3 días (Hoy, Ayer, Antier) por separado; después, por
+ * semana (hasta un mes atrás); y lo más viejo, por mes.
+ */
+function bucketOf(day: string): { key: string; title: string; open: boolean } {
+  const ago = daysAgo(day)
+  if (ago <= 2) return { key: day, title: ago === 0 ? 'Hoy' : ago === 1 ? 'Ayer' : 'Antier', open: true }
+  if (ago <= 31) {
+    const mon = mondayOf(day)
+    const sun = addDays(mon, 6)
+    const [, m1, d1] = mon.split('-').map(Number)
+    const [, m2, d2] = sun.split('-').map(Number)
+    const mn = (m: number) => new Date(Date.UTC(2026, m - 1, 15)).toLocaleDateString('es-GT', { month: 'short' }).replace('.', '')
+    return { key: `w${mon}`, title: m1 === m2 ? `Semana del ${d1} al ${d2} de ${mn(m2)}` : `Semana del ${d1} ${mn(m1)} al ${d2} ${mn(m2)}`, open: false }
+  }
+  const m = day.slice(0, 7)
+  return { key: `m${m}`, title: monthName(m), open: false }
+}
+
+type Totals = { inn: number; out: number }
+/** Recargado y gastado (gastado = compras y renovaciones − devoluciones y descuentos). */
+function addTo(t: Totals, m: WalletMovement) {
+  const g = kindOf(m).group
+  if (g === 'recargas') t.inn += m.amount
+  else if (g === 'compras') t.out += -m.amount
+  else if (g === 'devoluciones') t.out -= m.amount
+}
 
 /** own: la vista del propio cliente o revendedor (sin nombres ni buscador). */
 export function MovementsList({ movements, nameOf = () => '', isRes = () => false, own = false }: { movements: WalletMovement[]; nameOf?: (id: string) => string; isRes?: (id: string) => boolean; own?: boolean }) {
   const [filter, setFilter] = useState<Filter>('todos')
   const [term, setTerm] = useState('')
-  const [limit, setLimit] = useState(PAGE)
+  const thisMonth = todayGT().slice(0, 7)
+  const [period, setPeriod] = useState<string>(thisMonth)
+  const [opened, setOpened] = useState<Record<string, boolean>>({})
 
-  const list = useMemo(() => movements.filter(m =>
-    (filter === 'todos' || kindOf(m).group === filter) && (!term.trim() || norm(nameOf(m.user_id)).includes(norm(term.trim())))), [movements, filter, term, nameOf])
+  // Meses con movimientos, el más reciente primero (siempre incluye este mes).
+  const months = useMemo(() => [...new Set([thisMonth, ...movements.map(m => gtDate(m.created_at).slice(0, 7))])].sort().reverse(), [movements, thisMonth])
+  const inPeriod = (m: WalletMovement) => period === 'todo' || gtDate(m.created_at).slice(0, 7) === period
 
-  const days = useMemo(() => {
-    const out: { day: string; rows: WalletMovement[]; inn: number; out: number }[] = []
-    for (const m of list.slice(0, limit)) {
-      const day = gtDate(m.created_at)
+  const list = useMemo(() => movements.filter(m => inPeriod(m) &&
+    (filter === 'todos' || kindOf(m).group === filter) && (!term.trim() || norm(nameOf(m.user_id)).includes(norm(term.trim())))),
+  [movements, filter, term, nameOf, period]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const totals = useMemo(() => {
+    const per: Totals = { inn: 0, out: 0 }
+    const all: Totals = { inn: 0, out: 0 }
+    for (const m of movements) {
+      if (term.trim() && !norm(nameOf(m.user_id)).includes(norm(term.trim()))) continue
+      addTo(all, m)
+      if (inPeriod(m)) addTo(per, m)
+    }
+    return { per, all }
+  }, [movements, period, term, nameOf]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const groups = useMemo(() => {
+    const out: { key: string; title: string; open: boolean; rows: WalletMovement[]; t: Totals }[] = []
+    for (const m of list) {
+      const b = bucketOf(gtDate(m.created_at))
       let g = out[out.length - 1]
-      if (!g || g.day !== day) { g = { day, rows: [], inn: 0, out: 0 }; out.push(g) }
+      if (!g || g.key !== b.key) { g = { ...b, rows: [], t: { inn: 0, out: 0 } }; out.push(g) }
       g.rows.push(m)
-      const k = kindOf(m).group
-      if (k === 'recargas') g.inn += m.amount
-      if (k === 'compras') g.out += -m.amount
+      addTo(g.t, m)
     }
     return out
-  }, [list, limit])
-
-  // Resumen para el cliente: este mes y en total (gastado = compras − devoluciones).
-  const summary = useMemo(() => {
-    const month = todayGT().slice(0, 7)
-    const z = () => ({ inn: 0, out: 0 })
-    const r = { month: z(), all: z() }
-    for (const m of movements) {
-      const g = kindOf(m).group
-      const add = (t: { inn: number; out: number }) => {
-        if (g === 'recargas') t.inn += m.amount
-        else if (g === 'compras') t.out += -m.amount
-        else if (g === 'devoluciones') t.out -= m.amount
-      }
-      add(r.all)
-      if (gtDate(m.created_at).slice(0, 7) === month) add(r.month)
-    }
-    return r
-  }, [movements])
+  }, [list])
 
   const chips: [Filter, string][] = own
     ? [['todos', 'Todos'], ['recargas', '💰 Recargas'], ['compras', '🛒 Compras'], ['devoluciones', '↩️ Devoluciones']]
     : [['todos', 'Todos'], ['recargas', '💰 Recargas'], ['compras', '🛒 Compras'], ['devoluciones', '↩️ Devoluciones'], ['quitado', '➖ Quitado']]
+  const periodName = period === 'todo' ? 'en total' : period === thisMonth ? 'este mes' : `en ${monthName(period).toLowerCase()}`
+  const totalsLine = (t: Totals) => (
+    <span>{t.inn > 0 && <em style={{ color: '#25d366' }}>+{money(t.inn)}</em>}{t.inn > 0 && t.out > 0 && ' · '}{t.out > 0 && <em style={{ color: '#ff8f8f' }}>−{money(t.out)}</em>}</span>
+  )
 
   return (
     <div className="mov-list">
-      {own && (
-        <div className="kpi-grid">
-          <div><span>Recargado este mes</span><strong style={{ color: '#25d366' }}>{money(summary.month.inn)}</strong></div>
-          <div><span>Gastado este mes</span><strong style={{ color: '#ff8f8f' }}>{money(Math.max(0, summary.month.out))}</strong></div>
-          <div><span>Total recargado</span><strong>{money(summary.all.inn)}</strong></div>
-          <div><span>Total gastado</span><strong>{money(Math.max(0, summary.all.out))}</strong></div>
-        </div>
-      )}
-      {!own && <input className="search-input" aria-label="Buscar movimientos por nombre" placeholder="🔍 Buscar por nombre" value={term} onChange={e => { setTerm(e.target.value); setLimit(PAGE) }} />}
+      <label className="mov-period">Ver
+        <select aria-label="Periodo" value={period} onChange={e => { setPeriod(e.target.value); setOpened({}) }}>
+          {months.map(m => <option key={m} value={m}>{m === thisMonth ? `Este mes (${monthName(m)})` : m === prevMonthKey(thisMonth) ? `Mes pasado (${monthName(m)})` : monthName(m)}</option>)}
+          <option value="todo">Todo</option>
+        </select>
+      </label>
+      <div className="kpi-grid">
+        <div><span>Recargado {periodName}</span><strong style={{ color: '#25d366' }}>{money(totals.per.inn)}</strong></div>
+        <div><span>Gastado {periodName}</span><strong style={{ color: '#ff8f8f' }}>{money(Math.max(0, totals.per.out))}</strong></div>
+        {own && period !== 'todo' && <>
+          <div><span>Total recargado</span><strong>{money(totals.all.inn)}</strong></div>
+          <div><span>Total gastado</span><strong>{money(Math.max(0, totals.all.out))}</strong></div>
+        </>}
+      </div>
+      {!own && <input className="search-input" aria-label="Buscar movimientos por nombre" placeholder="🔍 Buscar por nombre" value={term} onChange={e => setTerm(e.target.value)} />}
       <div className="chip-row" role="tablist" aria-label="Tipo de movimiento">
         {chips.map(([k, t]) => (
-          <button key={k} type="button" role="tab" aria-selected={filter === k} className={filter === k ? 'chip on' : 'chip'} onClick={() => { setFilter(k); setLimit(PAGE) }}>{t}</button>
+          <button key={k} type="button" role="tab" aria-selected={filter === k} className={filter === k ? 'chip on' : 'chip'} onClick={() => setFilter(k)}>{t}</button>
         ))}
       </div>
-      {days.map(g => (
-        <div key={g.day} className="mov-day">
-          <div className="mov-day-head">
-            <strong>{dayTitle(g.day)}</strong>
-            {<span>{g.inn > 0 && <em style={{ color: '#25d366' }}>+{money(g.inn)} recargado</em>}{g.inn > 0 && g.out > 0 && ' · '}{g.out > 0 && <em style={{ color: '#ff8f8f' }}>{money(g.out)} gastado</em>}</span>}
+      {groups.map(g => {
+        const open = opened[g.key] ?? g.open
+        return (
+          <div key={g.key} className="mov-day">
+            <button type="button" className="mov-day-head" aria-expanded={open} onClick={() => setOpened(o => ({ ...o, [g.key]: !open }))}>
+              <strong>{open ? '▾' : '▸'} {g.title} <small style={{ opacity: 0.6, fontWeight: 400 }}>· {g.rows.length}</small></strong>
+              {totalsLine(g.t)}
+            </button>
+            {open && g.rows.map(m => {
+              const k = kindOf(m)
+              const note = noteOf(m)
+              const day = gtDate(m.created_at)
+              const when = g.key === day ? time(m.created_at) : `${Number(day.slice(8))}/${Number(day.slice(5, 7))} · ${time(m.created_at)}`
+              return (
+                <div key={m.id} className="mov-row">
+                  <span className="mov-icon" aria-hidden="true">{k.icon}</span>
+                  <div className="mov-main">
+                    {own ? (
+                      <>
+                        <strong>{k.label}</strong>
+                        <small>{when}{note ? ` · ${note}` : ''}</small>
+                      </>
+                    ) : (
+                      <>
+                        <strong>{nameOf(m.user_id)} <span className={isRes(m.user_id) ? 'mov-tag res' : 'mov-tag'}>{isRes(m.user_id) ? 'R' : 'C'}</span></strong>
+                        <small>{k.label} · {when}{note ? ` · ${note}` : ''}</small>
+                      </>
+                    )}
+                  </div>
+                  <div className="mov-amount">
+                    <strong style={{ color: m.amount > 0 ? '#25d366' : '#ff8f8f' }}>{m.amount > 0 ? '+' : '−'}{money(Math.abs(m.amount))}</strong>
+                    <small>Saldo {money(m.balance_after)}</small>
+                  </div>
+                </div>
+              )
+            })}
           </div>
-          {g.rows.map(m => {
-            const k = kindOf(m)
-            const note = noteOf(m)
-            return (
-              <div key={m.id} className="mov-row">
-                <span className="mov-icon" aria-hidden="true">{k.icon}</span>
-                <div className="mov-main">
-                  {own ? (
-                    <>
-                      <strong>{k.label}</strong>
-                      <small>{time(m.created_at)}{note ? ` · ${note}` : ''}</small>
-                    </>
-                  ) : (
-                    <>
-                      <strong>{nameOf(m.user_id)} <span className={isRes(m.user_id) ? 'mov-tag res' : 'mov-tag'}>{isRes(m.user_id) ? 'R' : 'C'}</span></strong>
-                      <small>{k.label} · {time(m.created_at)}{note ? ` · ${note}` : ''}</small>
-                    </>
-                  )}
-                </div>
-                <div className="mov-amount">
-                  <strong style={{ color: m.amount > 0 ? '#25d366' : '#ff8f8f' }}>{m.amount > 0 ? '+' : '−'}{money(Math.abs(m.amount))}</strong>
-                  <small>Saldo {money(m.balance_after)}</small>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      ))}
-      {list.length === 0 && <p>Sin movimientos{term || filter !== 'todos' ? ' con ese filtro' : ''}.</p>}
-      {list.length > limit && <button type="button" className="button secondary small" onClick={() => setLimit(l => l + PAGE)}>Ver más ({list.length - limit})</button>}
+        )
+      })}
+      {list.length === 0 && <p style={{ opacity: 0.75 }}>Sin movimientos {periodName}{term || filter !== 'todos' ? ' con ese filtro' : ''}.</p>}
     </div>
   )
 }

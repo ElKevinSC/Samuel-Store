@@ -82,7 +82,7 @@ export async function fetchAdminWallet(sb: Supabase) {
   const [t, w, m] = await Promise.all([
     sb.from('wallet_topups').select(TOPUP_FIELDS).order('created_at', { ascending: false }).limit(200),
     sb.from('wallets').select('user_id,balance,updated_at').order('balance', { ascending: false }),
-    sb.from('wallet_movements').select(MOVEMENT_FIELDS).order('created_at', { ascending: false }).limit(100),
+    sb.from('wallet_movements').select(MOVEMENT_FIELDS).order('created_at', { ascending: false }).limit(2000),
   ])
   const topups = await Promise.all(((t.data ?? []) as WalletTopup[]).map(async r => ({
     ...num(r),

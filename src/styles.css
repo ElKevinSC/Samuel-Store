@@ -321,3 +321,7 @@
 .mov-amount{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0}
 .mov-amount strong{font-size:15px;white-space:nowrap}
 .mov-amount small{font-size:11px;opacity:.6;white-space:nowrap}
+.mov-period{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
+.mov-period select{flex:1;min-width:0}
+button.mov-day-head{width:100%;background:none;border:none;border-bottom:1px solid #1d3a55;color:inherit;cursor:pointer;text-align:left}
+.mov-day-head[aria-expanded=false]{border-bottom:none}
