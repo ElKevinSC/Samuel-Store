@@ -16,6 +16,8 @@ export type Product = {
   duration_days: number | null
   image_url?: string | null
   stream_type?: StreamType | null
+  /** Plan de streaming (Ej. Platino, Estándar). Archivo SQL 17. */
+  plan?: string | null
 }
 
 /** Una línea de pedido. En streaming también es la "suscripción" entregada. */
@@ -65,6 +67,9 @@ export type Order = {
   invoice_name?: string | null
   invoice_auth?: string | null
   invoiced_at?: string | null
+  /** Descuento (archivo SQL 17): precio antes del descuento y nota. */
+  original_amount?: number | null
+  discount_note?: string | null
 }
 
 export type Bank = { id: string; bank_name: string; account_number: string; account_holder: string; active: boolean; account_type?: 'monetaria' | 'ahorro' | null }

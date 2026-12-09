@@ -12,7 +12,12 @@ export function streamTypeOf(p: Pick<Product, 'stream_type' | 'detail' | 'name'>
   return /complet/i.test(`${p.detail ?? ''} ${p.name ?? ''}`) ? 'full' : 'profile'
 }
 
-export const platformKey = (platform: string) => platform.trim().toLowerCase()
+/** Igual que la base de datos: "HBO Max · Platino" = "HBO Max Platino" = "hbo max - platino". */
+export const platformKey = (platform: string) => platform.replace(/(\s*[·•|–-]\s*)|\s+/g, ' ').trim().toLowerCase()
+
+/** Nombre del inventario de un producto: plataforma y, si tiene, su plan. */
+export const inventoryPlatform = (p: Pick<Product, 'game_name' | 'plan'>) =>
+  `${(p.game_name || 'Otros').trim()}${p.plan?.trim() ? ` · ${p.plan.trim()}` : ''}`
 export const stockKey = (platform: string, type: StreamType) => `${platformKey(platform)}|${type}`
 
 export function stockMap(rows: StockRow[]): Map<string, StockRow> {
@@ -22,7 +27,7 @@ export function stockMap(rows: StockRow[]): Map<string, StockRow> {
 /** Existencias de un producto, o null si esa plataforma no se maneja con inventario. */
 export function stockForProduct(stock: Map<string, StockRow>, p: Product): StockRow | null {
   if (p.category !== 'Streaming') return null
-  const row = stock.get(stockKey(p.game_name || 'Otros', streamTypeOf(p)))
+  const row = stock.get(stockKey(inventoryPlatform(p), streamTypeOf(p)))
   return row && row.total > 0 ? row : null
 }
 

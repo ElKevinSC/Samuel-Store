@@ -8,7 +8,8 @@ import { money } from '@/data/catalog'
 import { fmtDate, gtDate } from '@/lib/dates'
 import { STORE_WHATSAPP } from '@/lib/whatsapp'
 import { useStore } from '@/store/StoreProvider'
-import { MOVEMENT_LABEL, TOPUP_STATUS_LABEL, fetchMyWallet, type WalletMovement, type WalletTopup } from './wallet'
+import { TOPUP_STATUS_LABEL, fetchMyWallet, type WalletMovement, type WalletTopup } from './wallet'
+import { MovementsList } from './MovementsList'
 
 const QUICK = [25, 50, 100, 200]
 const box = { background: '#101e2e', border: '1px solid #194c6c', borderRadius: 10, padding: 12 }
@@ -116,22 +117,7 @@ export function WalletDialog() {
         )}
 
         <h4 style={{ margin: '6px 0 0' }}>Movimientos</h4>
-        {movements.length === 0 ? <p style={{ fontSize: 13, opacity: 0.75 }}>Todavía no tienes movimientos.</p> : (
-          <div style={{ display: 'grid', gap: 4 }}>
-            {movements.slice(0, 20).map(m => (
-              <div key={m.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, borderBottom: '1px solid #25415a', padding: '6px 0', fontSize: 14 }}>
-                <span>
-                  {MOVEMENT_LABEL[m.kind]}
-                  <span style={{ display: 'block', fontSize: 12, opacity: 0.7 }}>{fmtDate(gtDate(m.created_at))}{m.note ? ` · ${m.note}` : ''}</span>
-                </span>
-                <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                  <strong style={{ color: m.amount > 0 ? '#25d366' : '#ff8f8f' }}>{m.amount > 0 ? '+' : '−'}{money(Math.abs(m.amount))}</strong>
-                  <span style={{ display: 'block', fontSize: 12, opacity: 0.7 }}>Saldo: {money(m.balance_after)}</span>
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+        {movements.length === 0 ? <p style={{ fontSize: 13, opacity: 0.75 }}>Todavía no tienes movimientos.</p> : <MovementsList movements={movements} own />}
       </div>
     </>
   )

@@ -6,6 +6,8 @@ import { money } from '@/data/catalog'
 import { inventoryNeeds } from '@/features/inventory/inventory'
 import { deliveryText } from '@/features/streaming/streaming'
 import { addPeriod, fmtDate, periodLabel } from '@/lib/dates'
+import { inventoryPlatform } from '@/features/streaming/streaming'
+import { ChangeOrderPrice } from '../ChangeOrderPrice'
 import { waLinkTo } from '@/lib/whatsapp'
 import { useStore } from '@/store/StoreProvider'
 import { isBalanceOrder } from '@/features/wallet/wallet'
@@ -64,7 +66,7 @@ export function PendingOrdersTab({ data, drafts, onGoInventory }: Props) {
   /** Entrega manual: el admin escribe los datos de cada cuenta. */
   async function completeDelivery(o: Order) {
     if (!isAdmin) return
-    const items = (o.order_items ?? []).filter(it => it.category === 'Streaming' && !it.renewal_of)
+    const items = (o.order_items ?? []).filter(it => it.category === 'Streaming' && !it.renewal_of && !it.delivered_at)
     for (const it of items) {
       const d = getDel(it)
       if (!d.email.trim() || !d.password.trim() || !d.profile.trim() || !d.valid_until) {
@@ -90,7 +92,7 @@ export function PendingOrdersTab({ data, drafts, onGoInventory }: Props) {
   async function approveWithInventory(o: Order, units: number) {
     if (!isAdmin || busyOrder) return
     const intro = isBalanceOrder(o) ? 'Este pedido ya está pagado con saldo.' : '¿Confirmas que el pago sí llegó?'
-    if (!window.confirm(`${intro}\n\nSe entregarán ${units} cuenta${units === 1 ? '' : 's'} del inventario al panel del cliente y el pedido quedará completado.`)) return
+    if (!window.confirm(`${intro}\n\nSe entregarán ${units} cuenta${units === 1 ? '' : 's'} del inventario al panel del cliente. Cuando ya no falte nada, el pedido queda completado.`)) return
     setBusyOrder(o.id)
     const { data: result, error } = await supabase.rpc('approve_order_with_inventory', { p_order_id: o.id })
     setBusyOrder(null)
@@ -100,10 +102,26 @@ export function PendingOrdersTab({ data, drafts, onGoInventory }: Props) {
       await refreshStock()
       return
     }
-    const delivered = Number((result as { delivered?: number } | null)?.delivered ?? units)
+    const r = (result ?? {}) as { delivered?: number; missing?: number }
+    const delivered = Number(r.delivered ?? units)
+    const missing = Number(r.missing ?? 0)
     setMessage('')
-    showToast(`Pago aprobado: se entregaron ${delivered} cuenta${delivered === 1 ? '' : 's'}.`)
+    showToast(missing > 0
+      ? `Se entregaron ${delivered}. Faltan ${missing}: el pedido sigue en Pedidos.`
+      : `Listo: se entregaron ${delivered} cuenta${delivered === 1 ? '' : 's'}.`)
     await refreshAdmin()
+  }
+
+  /** Entrega parcial: devuelve al saldo solo lo que no se pudo entregar. */
+  async function cancelRest(o: Order, amount: number) {
+    if (!isAdmin) return
+    if (!window.confirm(`¿Cancelar lo que falta de este pedido?\n\nSe devuelven ${money(amount)} al saldo del cliente. Lo que ya se entregó se queda.`)) return
+    const { error } = await supabase.rpc('admin_cancel_undelivered', { p_order_id: o.id })
+    if (error) showToast(/admin_cancel_undelivered/.test(error.message) ? 'Primero corre el archivo SQL 17 en Supabase.' : `No se pudo cancelar: ${error.message}`)
+    else {
+      showToast(`Listo: se devolvieron ${money(amount)} al saldo.`)
+      await refreshAdmin()
+    }
   }
 
   return (
@@ -121,10 +139,15 @@ export function PendingOrdersTab({ data, drafts, onGoInventory }: Props) {
           const isWa = first?.contact_type === 'whatsapp'
           const isStream = first?.category === 'Streaming'
           const renewals = items.filter(it => it.renewal_of)
-          const toDeliver = items.filter(it => it.category === 'Streaming' && !it.renewal_of)
+          // Lo que ya se entregó (entrega parcial) y lo que falta.
+          const alreadyDelivered = items.filter(it => it.category === 'Streaming' && !it.renewal_of && it.delivered_at)
+          const toDeliver = items.filter(it => it.category === 'Streaming' && !it.renewal_of && !it.delivered_at)
           const needs = inventoryNeeds(toDeliver, productsById, stockByKey)
           const units = needs.reduce((t, n) => t + n.needed, 0)
           const covered = toDeliver.length > 0 && needs.every(n => n.available >= n.needed)
+          const canPartial = !covered && needs.some(n => n.available > 0)
+          const partialUnits = needs.reduce((t, n) => t + Math.min(n.needed, n.available), 0)
+          const pendingAmount = toDeliver.reduce((t, it) => t + Number(it.line_total || 0), 0)
           const anyTracked = needs.some(n => n.tracked)
           const showManual = toDeliver.length > 0 && (!covered || manualOpen[o.id])
           return (
@@ -138,6 +161,12 @@ export function PendingOrdersTab({ data, drafts, onGoInventory }: Props) {
                   <p key={i}>{it.quantity} × {it.product_name}{it.renewal_of ? ' (renovación)' : ''} — {money(Number(it.line_total))}</p>
                 ))}
                 {items.length === 0 && <p>{o.products?.detail || '—'}</p>}
+                {alreadyDelivered.length > 0 && (
+                  <p style={{ color: '#25d366', fontSize: 13, marginTop: 6 }}>
+                    ✅ Ya entregado: {alreadyDelivered.map(it => `${it.game_name}${it.delivery_profile ? ` · ${it.delivery_profile}` : ''}`).join(', ')}
+                    <br /><span style={{ color: '#ffcc00' }}>⏳ Falta {toDeliver.length} de {toDeliver.length + alreadyDelivered.length}: {toDeliver.map(it => { const pr = it.product_id ? productsById.get(it.product_id) : undefined; return pr ? inventoryPlatform(pr) : it.game_name }).join(', ')}</span>
+                  </p>
+                )}
               </div>
               {isWa ? (
                 <p>
@@ -209,12 +238,18 @@ export function PendingOrdersTab({ data, drafts, onGoInventory }: Props) {
                 )
               })}
 
+              <ChangeOrderPrice o={o} />
               <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {toDeliver.length > 0 ? (
                   <>
                     {covered && (
                       <button className="button small" disabled={busyOrder === o.id} onClick={() => { void approveWithInventory(o, units) }}>
                         {busyOrder === o.id ? 'Entregando…' : isBalanceOrder(o) ? 'Entregar del inventario' : 'Aprobar pago y entregar'}
+                      </button>
+                    )}
+                    {canPartial && (
+                      <button className="button small" disabled={busyOrder === o.id} onClick={() => { void approveWithInventory(o, partialUnits) }}>
+                        {busyOrder === o.id ? 'Entregando…' : `Entregar lo que hay (${partialUnits} de ${units})`}
                       </button>
                     )}
                     {covered && !manualOpen[o.id] && (
@@ -225,7 +260,11 @@ export function PendingOrdersTab({ data, drafts, onGoInventory }: Props) {
                 ) : (
                   <button className="button small" onClick={() => { void updateOrder(o.id, 'completed') }}>{renewals.length > 0 ? 'Aprobar renovación' : isBalanceOrder(o) ? '✅ Ya lo recargué · completar' : 'Aprobar y completar'}</button>
                 )}
-                <button className="button small" onClick={() => { void updateOrder(o.id, 'rejected', isBalanceOrder(o)) }}>{isBalanceOrder(o) ? 'Rechazar y devolver saldo' : 'Rechazar'}</button>
+                {alreadyDelivered.length > 0 ? (
+                  isBalanceOrder(o) && <button className="button small secondary" onClick={() => { void cancelRest(o, pendingAmount) }}>Cancelar lo que falta y devolver {money(pendingAmount)}</button>
+                ) : (
+                  <button className="button small" onClick={() => { void updateOrder(o.id, 'rejected', isBalanceOrder(o)) }}>{isBalanceOrder(o) ? 'Rechazar y devolver saldo' : 'Rechazar'}</button>
+                )}
               </div>
             </div>
           )

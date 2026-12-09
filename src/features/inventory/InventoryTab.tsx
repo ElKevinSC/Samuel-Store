@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { RefreshCw } from 'lucide-react'
 import type { AdminData } from '@/features/admin/useAdminData'
-import { STREAM_TYPE_LABEL, stockKey, streamTypeOf } from '@/features/streaming/streaming'
+import { STREAM_TYPE_LABEL, inventoryPlatform, stockKey, streamTypeOf } from '@/features/streaming/streaming'
 import { useStore } from '@/store/StoreProvider'
 import { AddAccountsForm } from './AddAccountsForm'
 import { InventoryList } from './InventoryList'
@@ -19,10 +19,10 @@ export function InventoryTab({ data }: { data: AdminData }) {
     for (const p of products) {
       if (p.category !== 'Streaming') continue
       const type = streamTypeOf(p)
-      const key = stockKey(p.game_name || 'Otros', type)
+      const key = stockKey(inventoryPlatform(p), type)
       if (seen.has(key)) continue
       seen.add(key)
-      if (!available.get(key)) out.push(`${p.game_name || 'Otros'} · ${STREAM_TYPE_LABEL[type]}`)
+      if (!available.get(key)) out.push(`${inventoryPlatform(p)} · ${STREAM_TYPE_LABEL[type]}`)
     }
     return out
   }, [products, summary])

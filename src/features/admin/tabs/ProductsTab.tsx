@@ -9,7 +9,7 @@ import { useProductCosts } from '../profit'
 
 type Section = 'Videojuegos' | 'Streaming'
 type Contact = 'player_id' | 'whatsapp'
-const emptyDraft = { game_name: '', name: '', price: '', reseller_price: '', duration_days: '', active: true, image_url: '', stream_type: 'profile' as StreamType, cost: '' }
+const emptyDraft = { game_name: '', name: '', price: '', reseller_price: '', duration_days: '', active: true, image_url: '', stream_type: 'profile' as StreamType, cost: '', plan: '' }
 
 /** Ganancia y margen de un precio con un costo. */
 const gain = (price: number, cost: number) => ({ q: price - cost, pct: price > 0 ? Math.round((price - cost) / price * 100) : 0 })
@@ -93,6 +93,7 @@ export function ProductsTab({ data }: { data: AdminData }) {
       active: pr.active,
       image_url: pr.image_url || '',
       stream_type: streamTypeOf(pr),
+      plan: pr.plan ?? '',
       cost: costOf(pr.id) === null ? '' : String(costOf(pr.id)),
     })
   }
@@ -133,9 +134,12 @@ export function ProductsTab({ data }: { data: AdminData }) {
       patch.duration_days = days
       patch.stream_type = editDraft.stream_type
     }
+    // Plan (archivo SQL 17): solo si cambió, para no fallar si aún no se corrió.
+    const newPlan = pr.category === 'Streaming' ? editDraft.plan.trim() || null : null
+    if (newPlan !== (pr.plan?.trim() || null)) patch.plan = newPlan
     const { error } = await supabase.from('products').update(patch).eq('id', pr.id)
     if (error) {
-      showToast(`No se pudo guardar: ${error.message}`)
+      showToast(/plan/i.test(error.message) ? 'Para usar planes, primero corre el archivo SQL 17 en Supabase.' : `No se pudo guardar: ${error.message}`)
       return
     }
     // Costo (archivo SQL 16): solo si cambió.
@@ -222,6 +226,16 @@ export function ProductsTab({ data }: { data: AdminData }) {
                       })()}
                       {pr.category === 'Streaming' && <label>Duración (días)<input type="number" min="1" value={editDraft.duration_days} onChange={e => setEditDraft(d => ({ ...d, duration_days: e.target.value }))} /></label>}
                       {pr.category === 'Streaming' && (
+                        <label>Plan (opcional)
+                          <input placeholder="Ej. Platino o Estándar · vacío si no tiene plan" value={editDraft.plan} onChange={e => setEditDraft(d => ({ ...d, plan: e.target.value }))} />
+                          <small style={{ opacity: 0.75, fontWeight: 400 }}>
+                            {editDraft.plan.trim()
+                              ? `En el inventario, sus cuentas van en «${(editDraft.game_name || 'Plataforma').trim()} · ${editDraft.plan.trim()}». Solo se entregan a quien compre este plan.`
+                              : 'Sin plan: usa las cuentas de la plataforma.'}
+                          </small>
+                        </label>
+                      )}
+                      {pr.category === 'Streaming' && (
                         <label>Se entrega como
                           <select value={editDraft.stream_type} onChange={e => setEditDraft(d => ({ ...d, stream_type: e.target.value as StreamType }))}>
                             <option value="profile">Perfil</option>
@@ -241,7 +255,7 @@ export function ProductsTab({ data }: { data: AdminData }) {
                   ) : (
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                       <div>
-                        <strong>{pr.detail || pr.name}</strong>
+                        <strong>{pr.detail || pr.name}</strong>{pr.plan ? <span className="mini-badge" style={{ color: "#7cc8ff", marginLeft: 6 }}>Plan {pr.plan}</span> : null}
                         <p style={{ fontSize: 13 }}>
                           Cliente {money(Number(pr.price))} | Revendedor {money(Number(pr.reseller_price))}
                           {pr.category === 'Streaming' ? ` | ${STREAM_TYPE_LABEL[streamTypeOf(pr)]}` : ''}

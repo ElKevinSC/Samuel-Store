@@ -9,7 +9,7 @@ import * as q from './queries'
 import type { Bank, CartLine, InventoryAccount, Item, ModalName, Order, Product, Profile, StockRow } from './types'
 
 /** Último pedido enviado. Con saldo: si ya se entregó o quedó pagado en pendientes. */
-type LastOrder = { waLink: string; isStreaming: boolean; paidWithBalance?: boolean; delivered?: number }
+type LastOrder = { waLink: string; isStreaming: boolean; paidWithBalance?: boolean; delivered?: number; missing?: boolean }
 
 export type StoreValue = {
   supabase: Supabase

@@ -1,5 +1,5 @@
 // Reglas para agregar productos al carrito.
-import { STREAM_TYPE_PLURAL, stockForProduct, stockKey, streamTypeOf } from '@/features/streaming/streaming'
+import { STREAM_TYPE_PLURAL, inventoryPlatform, stockForProduct, stockKey, streamTypeOf } from '@/features/streaming/streaming'
 import type { CartLine, Product, StockRow } from '@/store/types'
 
 /** Combinaciones que no se permiten en un mismo pedido (mismas reglas de siempre). */
@@ -20,11 +20,11 @@ export function stockProblem(cart: CartLine[], p: Product, stock: Map<string, St
   const row = stockForProduct(stock, p)
   if (!row) return null
   const type = streamTypeOf(p)
-  const key = stockKey(p.game_name || 'Otros', type)
+  const key = stockKey(inventoryPlatform(p), type)
   const inCart = cart
-    .filter(l => l.product.category === 'Streaming' && stockKey(l.product.game_name || 'Otros', streamTypeOf(l.product)) === key)
+    .filter(l => l.product.category === 'Streaming' && stockKey(inventoryPlatform(l.product), streamTypeOf(l.product)) === key)
     .reduce((t, l) => t + l.quantity, 0)
   if (inCart + adding <= row.available) return null
-  const what = `${STREAM_TYPE_PLURAL[type]} de ${p.game_name || 'esta plataforma'}`
+  const what = `${STREAM_TYPE_PLURAL[type]} de ${p.game_name ? inventoryPlatform(p) : 'esta plataforma'}`
   return row.available <= 0 ? `Por ahora no hay ${what} disponibles.` : `Solo quedan ${row.available} ${what} disponibles.`
 }

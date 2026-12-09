@@ -84,7 +84,9 @@ export function CheckoutDialog({ pay }: { pay: PaymentDraft }) {
       return
     }
     const r = (data ?? {}) as { order_id?: string; delivered?: number; status?: string }
-    const delivered = r.status === 'completed' ? Number(r.delivered ?? 0) : 0
+    const delivered = Number(r.delivered ?? 0)
+    // Entrega parcial: algo llegó al instante y lo demás lo entregamos a mano.
+    const missing = r.status !== 'completed' && delivered > 0
     // Guardar para quién es (nombre y WhatsApp del cliente final) en cada cuenta.
     if (cartIsStreaming && r.order_id && (endName.trim() || endPhone.trim())) {
       const { data: its } = await supabase.from('order_items').select('id').eq('order_id', r.order_id)
@@ -98,7 +100,7 @@ export function CheckoutDialog({ pay }: { pay: PaymentDraft }) {
     }
     setEndName(''); setEndPhone(''); setAccept(false)
     const text = orderText(r.order_id, 'Pagado con saldo.').replace(`: ${pay.playerId.trim()}`, `: ${contact.trim()}`)
-    s.setLastOrder({ waLink: `https://wa.me/${STORE_WHATSAPP}?text=${encodeURIComponent(text)}`, isStreaming: cartIsStreaming, paidWithBalance: true, delivered })
+    s.setLastOrder({ waLink: `https://wa.me/${STORE_WHATSAPP}?text=${encodeURIComponent(text)}`, isStreaming: cartIsStreaming, paidWithBalance: true, delivered, missing })
     setMessage(invoiceNote)
     setModal('order_done')
     s.clearCart()

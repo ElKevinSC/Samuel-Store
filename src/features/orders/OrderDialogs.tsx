@@ -10,6 +10,7 @@ import type { Order } from '@/store/types'
 import { isBalanceOrder } from '@/features/wallet/wallet'
 import { formatNit, useInvoicing, type InvoicePref } from '@/features/invoice/invoice'
 import { InvoicePrefBox } from '@/features/invoice/InvoiceFields'
+import { ChangeOrderPrice } from '@/features/admin/ChangeOrderPrice'
 
 function OrderLines({ o }: { o: Order }) {
   return (
@@ -45,7 +46,9 @@ export function OrderDoneDialog() {
         <DialogHeader>
           <DialogTitle>{delivered > 0 ? '¡Listo! Ya tienes tus cuentas' : '¡Pedido pagado con saldo!'}</DialogTitle>
           <DialogDescription>
-            {delivered > 0
+            {delivered > 0 && lastOrder.missing
+              ? `Se ${delivered === 1 ? 'entregó 1 cuenta' : `entregaron ${delivered} cuentas`} al instante (ya en Mis suscripciones). Lo demás no tenía cuentas disponibles: te lo entregamos lo antes posible.`
+              : delivered > 0
               ? `Se entregaron ${delivered} cuenta${delivered === 1 ? '' : 's'} al instante. Ya están en Mis suscripciones.`
               : 'Tu pedido ya está pagado. Lo entregamos lo antes posible; no necesitas enviar comprobante.'}
           </DialogDescription>
@@ -143,7 +146,12 @@ export function MyOrdersDialog() {
               <span>{contactLabel(o)}</span><strong>{o.player_id}</strong>
               <span>Fecha</span><strong>{new Date(o.created_at).toLocaleDateString('es-GT')}</strong>
               <span>Pago</span><strong>{isBalanceOrder(o) ? '💰 Saldo' : '🏦 Depósito'}</strong>
-              <span>Total</span><strong className="order-total">{money(Number(o.amount))}</strong>
+              <span>Total</span><strong className="order-total">{money(Number(o.amount))}{o.original_amount ? <span className="price-before">{money(Number(o.original_amount))}</span> : null}</strong>
+              {o.status === 'pending' && (() => {
+                const st = (o.order_items ?? []).filter(it => it.category === 'Streaming' && !it.renewal_of)
+                const done = st.filter(it => it.delivered_at).length
+                return done > 0 ? <><span>Entregado</span><strong style={{ color: '#ffcc00' }}>{done} de {st.length} · el resto en proceso</strong></> : null
+              })()}
             </div>
             {(invoicing.enabled || o.invoice_auth) && <OrderInvoice o={o} pref={pref} afterStart={afterStart(o)} />}
           </div>
@@ -171,7 +179,9 @@ export function UserOrdersDialog() {
             <p><strong>{orderTitle(o)}</strong> — {new Date(o.created_at).toLocaleDateString()}</p>
             <p>{contactLabel(o)}: <strong>{o.player_id}</strong></p>
             <OrderLines o={o} />
-            <p>Total: <strong>{money(Number(o.amount))}</strong> | NC: {o.reference_nc}</p>
+            <p>Total: <strong>{money(Number(o.amount))}</strong>{o.original_amount ? <span className="price-before">{money(Number(o.original_amount))}</span> : null} | NC: {o.reference_nc}</p>
+            {o.discount_note && <p style={{ fontSize: 13, opacity: 0.8 }}>Descuento: {o.discount_note}</p>}
+            <ChangeOrderPrice o={o} />
             <StatusLine status={o.status} />
             {o.receipt_signed_url && <a href={o.receipt_signed_url} target="_blank" rel="noreferrer" style={{ color: '#00a3ff', textDecoration: 'underline' }}>Ver comprobante</a>}
           </div>
