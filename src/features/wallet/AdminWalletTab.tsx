@@ -4,7 +4,8 @@ import { RefreshCw } from 'lucide-react'
 import { money } from '@/data/catalog'
 import { fmtDate, gtDate } from '@/lib/dates'
 import { useStore } from '@/store/StoreProvider'
-import { MOVEMENT_LABEL, fetchAdminWallet, type WalletMovement, type WalletRow, type WalletTopup } from './wallet'
+import { MovementsList } from './MovementsList'
+import { fetchAdminWallet, type WalletMovement, type WalletRow, type WalletTopup } from './wallet'
 
 export type AdminWallet = ReturnType<typeof useAdminWallet>
 
@@ -205,15 +206,7 @@ export function AdminWalletTab({ wallet }: { wallet: AdminWallet }) {
       </div>
 
       <h4 style={{ marginTop: 18 }}>Últimos movimientos</h4>
-      <div>
-        {movements.map(m => (
-          <p key={m.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, borderBottom: '1px solid #333', padding: '4px 0', fontSize: 13 }}>
-            <span>{fmtDate(gtDate(m.created_at))} · {nameOf(m.user_id)} · {MOVEMENT_LABEL[m.kind]}{m.note ? ` (${m.note})` : ''}</span>
-            <strong style={{ color: m.amount > 0 ? '#25d366' : '#ff8f8f', whiteSpace: 'nowrap' }}>{m.amount > 0 ? '+' : '−'}{money(Math.abs(m.amount))}</strong>
-          </p>
-        ))}
-        {movements.length === 0 && <p>Sin movimientos.</p>}
-      </div>
+      <MovementsList movements={movements} nameOf={nameOf} isRes={isRes} />
       {topups.some(t => t.status === 'rejected') && <p style={{ fontSize: 12, opacity: 0.7, marginTop: 8 }}>Recargas rechazadas: {topups.filter(t => t.status === 'rejected').length}</p>}
       <button className="button secondary small" style={{ marginTop: 10 }} onClick={() => { void reload() }}><RefreshCw size={14} /> Actualizar</button>
     </div>
