@@ -36,7 +36,8 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString('es-GT', { timeZo
 const norm = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const PAGE = 40
 
-export function MovementsList({ movements, nameOf, isRes }: { movements: WalletMovement[]; nameOf: (id: string) => string; isRes: (id: string) => boolean }) {
+/** own: la vista del propio cliente o revendedor (sin nombres ni buscador). */
+export function MovementsList({ movements, nameOf = () => '', isRes = () => false, own = false }: { movements: WalletMovement[]; nameOf?: (id: string) => string; isRes?: (id: string) => boolean; own?: boolean }) {
   const [filter, setFilter] = useState<Filter>('todos')
   const [term, setTerm] = useState('')
   const [limit, setLimit] = useState(PAGE)
@@ -58,11 +59,13 @@ export function MovementsList({ movements, nameOf, isRes }: { movements: WalletM
     return out
   }, [list, limit])
 
-  const chips: [Filter, string][] = [['todos', 'Todos'], ['recargas', '💰 Recargas'], ['compras', '🛒 Compras'], ['devoluciones', '↩️ Devoluciones'], ['quitado', '➖ Quitado']]
+  const chips: [Filter, string][] = own
+    ? [['todos', 'Todos'], ['recargas', '💰 Recargas'], ['compras', '🛒 Compras'], ['devoluciones', '↩️ Devoluciones']]
+    : [['todos', 'Todos'], ['recargas', '💰 Recargas'], ['compras', '🛒 Compras'], ['devoluciones', '↩️ Devoluciones'], ['quitado', '➖ Quitado']]
 
   return (
     <div className="mov-list">
-      <input className="search-input" aria-label="Buscar movimientos por nombre" placeholder="🔍 Buscar por nombre" value={term} onChange={e => { setTerm(e.target.value); setLimit(PAGE) }} />
+      {!own && <input className="search-input" aria-label="Buscar movimientos por nombre" placeholder="🔍 Buscar por nombre" value={term} onChange={e => { setTerm(e.target.value); setLimit(PAGE) }} />}
       <div className="chip-row" role="tablist" aria-label="Tipo de movimiento">
         {chips.map(([k, t]) => (
           <button key={k} type="button" role="tab" aria-selected={filter === k} className={filter === k ? 'chip on' : 'chip'} onClick={() => { setFilter(k); setLimit(PAGE) }}>{t}</button>
@@ -72,7 +75,7 @@ export function MovementsList({ movements, nameOf, isRes }: { movements: WalletM
         <div key={g.day} className="mov-day">
           <div className="mov-day-head">
             <strong>{dayTitle(g.day)}</strong>
-            <span>{g.inn > 0 && <em style={{ color: '#25d366' }}>+{money(g.inn)} recargado</em>}{g.inn > 0 && g.out > 0 && ' · '}{g.out > 0 && <em style={{ color: '#ff8f8f' }}>{money(g.out)} gastado</em>}</span>
+            {!own && <span>{g.inn > 0 && <em style={{ color: '#25d366' }}>+{money(g.inn)} recargado</em>}{g.inn > 0 && g.out > 0 && ' · '}{g.out > 0 && <em style={{ color: '#ff8f8f' }}>{money(g.out)} gastado</em>}</span>}
           </div>
           {g.rows.map(m => {
             const k = kindOf(m)
@@ -81,8 +84,17 @@ export function MovementsList({ movements, nameOf, isRes }: { movements: WalletM
               <div key={m.id} className="mov-row">
                 <span className="mov-icon" aria-hidden="true">{k.icon}</span>
                 <div className="mov-main">
-                  <strong>{nameOf(m.user_id)} <span className={isRes(m.user_id) ? 'mov-tag res' : 'mov-tag'}>{isRes(m.user_id) ? 'R' : 'C'}</span></strong>
-                  <small>{k.label} · {time(m.created_at)}{note ? ` · ${note}` : ''}</small>
+                  {own ? (
+                    <>
+                      <strong>{k.label}</strong>
+                      <small>{time(m.created_at)}{note ? ` · ${note}` : ''}</small>
+                    </>
+                  ) : (
+                    <>
+                      <strong>{nameOf(m.user_id)} <span className={isRes(m.user_id) ? 'mov-tag res' : 'mov-tag'}>{isRes(m.user_id) ? 'R' : 'C'}</span></strong>
+                      <small>{k.label} · {time(m.created_at)}{note ? ` · ${note}` : ''}</small>
+                    </>
+                  )}
                 </div>
                 <div className="mov-amount">
                   <strong style={{ color: m.amount > 0 ? '#25d366' : '#ff8f8f' }}>{m.amount > 0 ? '+' : '−'}{money(Math.abs(m.amount))}</strong>
