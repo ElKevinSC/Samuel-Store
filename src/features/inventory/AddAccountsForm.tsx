@@ -1,6 +1,6 @@
 // Subir cuentas al inventario: una lista pegada o una cuenta con varios perfiles.
 import { useMemo, useState } from 'react'
-import { STREAM_TYPE_LABEL, STREAM_TYPE_PLURAL, platformKey } from '@/features/streaming/streaming'
+import { STREAM_TYPE_LABEL, STREAM_TYPE_PLURAL, inventoryPlatform, platformKey } from '@/features/streaming/streaming'
 import { useStore } from '@/store/StoreProvider'
 import type { StreamType } from '@/store/types'
 import { parseAccountList, parseProfilesOfAccount, splitDuplicates } from './inventory'
@@ -19,7 +19,8 @@ export function AddAccountsForm() {
   const [saving, setSaving] = useState(false)
 
   const platforms = useMemo(
-    () => Array.from(new Set(allProducts.filter(p => p.category === 'Streaming').map(p => (p.game_name || '').trim()).filter(Boolean))).sort(),
+    // Con plan, el nombre lleva el plan: "HBO Max · Platino".
+    () => Array.from(new Set(allProducts.filter(p => p.category === 'Streaming' && (p.game_name || '').trim()).map(p => inventoryPlatform(p)))).sort(),
     [allProducts],
   )
   const knownPlatform = !platform.trim() || platforms.some(p => platformKey(p) === platformKey(platform))
@@ -70,6 +71,13 @@ export function AddAccountsForm() {
         <input list="ss-streaming-platforms" placeholder="Ej. Netflix" value={platform} onChange={e => setPlatform(e.target.value)} />
         <datalist id="ss-streaming-platforms">{platforms.map(p => <option key={p} value={p} />)}</datalist>
       </label>
+      {platforms.length > 0 && (
+        <div className="chip-row" style={{ margin: '0 0 4px' }} aria-label="Elegir plataforma">
+          {platforms.map(p => (
+            <button key={p} type="button" className={platformKey(p) === platformKey(platform) ? 'chip on' : 'chip'} onClick={() => setPlatform(p)}>{p}</button>
+          ))}
+        </div>
+      )}
       {!knownPlatform && (
         <p style={{ fontSize: 12, color: '#ffcc00' }}>No hay productos de streaming con ese nombre. Escríbelo igual que en Productos para que se entregue automáticamente.</p>
       )}

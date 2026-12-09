@@ -34,6 +34,7 @@ export function ProductGrid({ items }: { items: Product[] }) {
             <article className="product-card" key={p.id}>
               <div className="product-info">
                 <h3>{p.detail || p.name}</h3>
+                {p.plan && !(p.detail || p.name).toLowerCase().includes(p.plan.toLowerCase()) && <p className="plan-tag">Plan {p.plan}</p>}
                 {badge && <p style={{ fontSize: 12, color: badge.color, margin: '2px 0 6px' }}>{badge.text}</p>}
                 <div className="price-row">
                   <div>

@@ -1,6 +1,6 @@
 // Lógica del inventario de cuentas (sin React): lectura de listas pegadas,
 // resumen de existencias y cuántas cuentas necesita cada pedido.
-import { STREAM_TYPE_LABEL, platformKey, stockKey, streamTypeOf } from '@/features/streaming/streaming'
+import { STREAM_TYPE_LABEL, inventoryPlatform, platformKey, stockKey, streamTypeOf } from '@/features/streaming/streaming'
 import type { InventoryAccount, Item, Product, StockRow, StreamType } from '@/store/types'
 
 export type NewAccount = { email: string; password: string; profile_name: string | null; pin: string | null }
@@ -94,9 +94,11 @@ export function inventoryNeeds(items: Item[], productsById: Map<string, Product>
   const m = new Map<string, Need>()
   for (const it of items) {
     const type = itemStreamType(it, productsById)
-    const key = stockKey(it.game_name, type)
+    const p = it.product_id ? productsById.get(it.product_id) : undefined
+    const platform = p ? inventoryPlatform(p) : it.game_name
+    const key = stockKey(platform, type)
     const row = stock.get(key)
-    const n = m.get(key) ?? { key, label: `${it.game_name} · ${STREAM_TYPE_LABEL[type]}`, needed: 0, available: row?.available ?? 0, tracked: (row?.total ?? 0) > 0 }
+    const n = m.get(key) ?? { key, label: `${platform} · ${STREAM_TYPE_LABEL[type]}`, needed: 0, available: row?.available ?? 0, tracked: (row?.total ?? 0) > 0 }
     n.needed += Math.max(1, Number(it.quantity) || 1)
     m.set(key, n)
   }

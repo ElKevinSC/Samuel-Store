@@ -88,7 +88,7 @@ export function useAdminData() {
   const allSubs = useMemo(() => {
     const list: Subscription[] = []
     for (const o of orders) {
-      if (o.status !== 'completed') continue
+      if (o.status !== 'completed' && o.status !== 'pending') continue
       for (const it of o.order_items ?? []) if (isDeliveredSub(it)) list.push({ item: it, order: o })
     }
     return list.sort((a, b) => String(a.item.valid_until).localeCompare(String(b.item.valid_until)))

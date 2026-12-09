@@ -45,7 +45,9 @@ export function OrderDoneDialog() {
         <DialogHeader>
           <DialogTitle>{delivered > 0 ? '¡Listo! Ya tienes tus cuentas' : '¡Pedido pagado con saldo!'}</DialogTitle>
           <DialogDescription>
-            {delivered > 0
+            {delivered > 0 && lastOrder.missing
+              ? `Se ${delivered === 1 ? 'entregó 1 cuenta' : `entregaron ${delivered} cuentas`} al instante (ya en Mis suscripciones). Lo demás no tenía cuentas disponibles: te lo entregamos lo antes posible.`
+              : delivered > 0
               ? `Se entregaron ${delivered} cuenta${delivered === 1 ? '' : 's'} al instante. Ya están en Mis suscripciones.`
               : 'Tu pedido ya está pagado. Lo entregamos lo antes posible; no necesitas enviar comprobante.'}
           </DialogDescription>
@@ -144,6 +146,11 @@ export function MyOrdersDialog() {
               <span>Fecha</span><strong>{new Date(o.created_at).toLocaleDateString('es-GT')}</strong>
               <span>Pago</span><strong>{isBalanceOrder(o) ? '💰 Saldo' : '🏦 Depósito'}</strong>
               <span>Total</span><strong className="order-total">{money(Number(o.amount))}</strong>
+              {o.status === 'pending' && (() => {
+                const st = (o.order_items ?? []).filter(it => it.category === 'Streaming' && !it.renewal_of)
+                const done = st.filter(it => it.delivered_at).length
+                return done > 0 ? <><span>Entregado</span><strong style={{ color: '#ffcc00' }}>{done} de {st.length} · el resto en proceso</strong></> : null
+              })()}
             </div>
             {(invoicing.enabled || o.invoice_auth) && <OrderInvoice o={o} pref={pref} afterStart={afterStart(o)} />}
           </div>

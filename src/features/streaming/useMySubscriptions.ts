@@ -11,7 +11,8 @@ export function useMySubscriptions() {
   const mySubs = useMemo(() => {
     const list: Item[] = []
     for (const o of myOrders) {
-      if (o.status !== 'completed') continue
+      // También las ya entregadas de un pedido que espera el resto (entrega parcial).
+      if (o.status !== 'completed' && o.status !== 'pending') continue
       for (const it of o.order_items ?? []) if (isDeliveredSub(it)) list.push(it)
     }
     // Las finalizadas van al final; el resto, por fecha de vencimiento.

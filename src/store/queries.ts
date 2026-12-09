@@ -17,12 +17,17 @@ async function withFallback(run: (fields: string) => PromiseLike<DbResult>, fiel
   return isMissingColumn(first.error) ? run(legacy) : first
 }
 
+/** Productos: con plan (archivo SQL 17); si falta, sin plan; si falta más, lo básico. */
+async function withProductFallback(run: (fields: string) => PromiseLike<DbResult>): Promise<DbResult> {
+  const first = await run(`${PRODUCT_FIELDS},plan`)
+  return isMissingColumn(first.error) ? withFallback(run, PRODUCT_FIELDS, LEGACY_PRODUCT_FIELDS) : first
+}
+
 const ordersSelect = (items: string) => `*, products(detail,game_name), order_items(${items})`
 
 export async function fetchActiveProducts(sb: Supabase) {
-  const r = await withFallback(
+  const r = await withProductFallback(
     f => sb.from('products').select(f).eq('active', true).order('created_at', { ascending: false }),
-    PRODUCT_FIELDS, LEGACY_PRODUCT_FIELDS,
   )
   return { data: (r.data ?? null) as Product[] | null, error: r.error }
 }
@@ -60,9 +65,8 @@ export async function fetchAdminData(sb: Supabase) {
       f => sb.from('orders').select(`${ordersSelect(f)}, profiles(full_name)`).order('created_at', { ascending: false }),
       ITEM_FIELDS, LEGACY_ITEM_FIELDS,
     ),
-    withFallback(
+    withProductFallback(
       f => sb.from('products').select(f).order('game_name', { ascending: true }).order('created_at', { ascending: true }),
-      PRODUCT_FIELDS, LEGACY_PRODUCT_FIELDS,
     ),
     sb.from('streaming_accounts').select(INVENTORY_FIELDS).order('platform', { ascending: true }).order('created_at', { ascending: true }),
   ])

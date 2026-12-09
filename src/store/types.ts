@@ -16,6 +16,8 @@ export type Product = {
   duration_days: number | null
   image_url?: string | null
   stream_type?: StreamType | null
+  /** Plan de streaming (Ej. Platino, Estándar). Archivo SQL 17. */
+  plan?: string | null
 }
 
 /** Una línea de pedido. En streaming también es la "suscripción" entregada. */
