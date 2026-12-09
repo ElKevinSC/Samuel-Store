@@ -67,6 +67,9 @@ export type Order = {
   invoice_name?: string | null
   invoice_auth?: string | null
   invoiced_at?: string | null
+  /** Descuento (archivo SQL 17): precio antes del descuento y nota. */
+  original_amount?: number | null
+  discount_note?: string | null
 }
 
 export type Bank = { id: string; bank_name: string; account_number: string; account_holder: string; active: boolean; account_type?: 'monetaria' | 'ahorro' | null }

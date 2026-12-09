@@ -303,3 +303,5 @@
 .expiry-alert .button{white-space:nowrap;flex-shrink:0}
 .expiry-alert-close{background:none;border:none;color:inherit;font-size:18px;cursor:pointer;padding:0 4px;flex-shrink:0}
 .plan-tag{display:inline-block;font-size:12px;font-weight:700;color:#7cc8ff;border:1px solid #2a5a85;border-radius:999px;padding:1px 8px;margin:2px 0 4px}
+.price-box{display:flex;flex-direction:column;gap:8px;width:100%;background:#0a1220;border:1px solid #1d3a55;border-radius:10px;padding:10px}
+.price-before{text-decoration:line-through;opacity:.6;font-size:12px;margin-left:6px;font-weight:400}

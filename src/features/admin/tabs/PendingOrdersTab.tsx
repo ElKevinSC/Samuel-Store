@@ -7,6 +7,7 @@ import { inventoryNeeds } from '@/features/inventory/inventory'
 import { deliveryText } from '@/features/streaming/streaming'
 import { addPeriod, fmtDate, periodLabel } from '@/lib/dates'
 import { inventoryPlatform } from '@/features/streaming/streaming'
+import { ChangeOrderPrice } from '../ChangeOrderPrice'
 import { waLinkTo } from '@/lib/whatsapp'
 import { useStore } from '@/store/StoreProvider'
 import { isBalanceOrder } from '@/features/wallet/wallet'
@@ -237,6 +238,7 @@ export function PendingOrdersTab({ data, drafts, onGoInventory }: Props) {
                 )
               })}
 
+              <ChangeOrderPrice o={o} />
               <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {toDeliver.length > 0 ? (
                   <>

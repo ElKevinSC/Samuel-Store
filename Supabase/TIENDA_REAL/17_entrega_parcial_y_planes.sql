@@ -9,6 +9,9 @@
 --    "Estándar"). Sus cuentas en el inventario se guardan como
 --    "HBO Max · Platino" y solo se entregan a quien compró ese plan.
 --    Los productos sin plan funcionan igual que antes.
+-- 3. Cambiar precio de un pedido (descuentos por WhatsApp): solo bajarlo.
+--    Si se pagó con saldo, la diferencia regresa al saldo del cliente.
+--    No cambia los precios de la tienda.
 --
 -- Necesita los archivos 2, 12 y 13. Se puede repetir.
 -- =====================================================================
@@ -236,6 +239,68 @@ end;
 $$;
 revoke all on function public.admin_cancel_undelivered(uuid) from public, anon;
 grant execute on function public.admin_cancel_undelivered(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- Cambiar precio de un pedido (descuento)
+-- ---------------------------------------------------------------------
+alter table public.orders
+  add column if not exists original_amount numeric,
+  add column if not exists discount_note text;
+
+create or replace function public.admin_set_order_price(p_order_id uuid, p_new_total numeric, p_note text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_order record;
+  v_new numeric := round(coalesce(p_new_total, 0), 2);
+  v_diff numeric;
+  v_ratio numeric;
+  v_last uuid;
+  v_sum numeric;
+  v_refund numeric := 0;
+  v_ref text;
+begin
+  if not public.ss_is_admin() then raise exception 'Solo el administrador puede hacer esto.'; end if;
+  select o.* into v_order from public.orders o where o.id = p_order_id for update;
+  if not found then raise exception 'El pedido no existe.'; end if;
+  if v_order.status in ('rejected', 'cancelled') then raise exception 'Ese pedido fue rechazado o cancelado.'; end if;
+  if v_new <= 0 then raise exception 'El precio debe ser mayor que Q0.'; end if;
+  if v_new >= v_order.amount then raise exception 'Solo se puede bajar el precio (ahora es Q%).', to_char(v_order.amount, 'FM999990.00'); end if;
+
+  v_diff := v_order.amount - v_new;
+  v_ratio := v_new / v_order.amount;
+  v_ref := 'SS-' || upper(left(replace(v_order.id::text, '-', ''), 8));
+
+  perform public.ss_act_as_system();
+  -- Repartir el descuento entre las líneas (para que la ganancia cuadre).
+  update public.order_items set
+    line_total = round(line_total * v_ratio, 2),
+    unit_price = round(round(line_total * v_ratio, 2) / greatest(coalesce(quantity, 1), 1), 2)
+  where order_id = p_order_id;
+  select coalesce(sum(line_total), 0) into v_sum from public.order_items where order_id = p_order_id;
+  if v_sum > 0 and v_sum <> v_new then
+    select id into v_last from public.order_items where order_id = p_order_id order by line_total desc, id limit 1;
+    update public.order_items set line_total = line_total + (v_new - v_sum),
+      unit_price = round((line_total + (v_new - v_sum)) / greatest(coalesce(quantity, 1), 1), 2)
+    where id = v_last;
+  end if;
+
+  update public.orders set
+    original_amount = coalesce(original_amount, amount),
+    amount = v_new,
+    discount_note = nullif(left(trim(coalesce(p_note, '')), 120), '')
+  where id = p_order_id;
+
+  -- Pagado con saldo: la diferencia regresa al saldo.
+  if coalesce(v_order.receipt_path, '') = 'saldo' then
+    perform public.ss_wallet_move(v_order.user_id, v_diff, 'refund', null, p_order_id,
+      'Descuento en pedido ' || v_ref || coalesce(': ' || nullif(trim(coalesce(p_note, '')), ''), ''));
+    v_refund := v_diff;
+  end if;
+  return jsonb_build_object('amount', v_new, 'discount', v_diff, 'refunded', v_refund);
+end;
+$$;
+revoke all on function public.admin_set_order_price(uuid, numeric, text) from public, anon;
+grant execute on function public.admin_set_order_price(uuid, numeric, text) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- Comprar con saldo (igual que el archivo 13, con entrega parcial)
