@@ -68,7 +68,7 @@ export async function fetchBalance(sb: Supabase, uid: string): Promise<number | 
 export async function fetchMyWallet(sb: Supabase, uid: string) {
   const [t, m] = await Promise.all([
     sb.from('wallet_topups').select(TOPUP_FIELDS).eq('user_id', uid).order('created_at', { ascending: false }).limit(20),
-    sb.from('wallet_movements').select(MOVEMENT_FIELDS).eq('user_id', uid).order('created_at', { ascending: false }).limit(50),
+    sb.from('wallet_movements').select(MOVEMENT_FIELDS).eq('user_id', uid).order('created_at', { ascending: false }).limit(1000),
   ])
   return {
     topups: ((t.data ?? []) as WalletTopup[]).map(num),

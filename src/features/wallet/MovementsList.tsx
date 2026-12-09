@@ -59,12 +59,38 @@ export function MovementsList({ movements, nameOf = () => '', isRes = () => fals
     return out
   }, [list, limit])
 
+  // Resumen para el cliente: este mes y en total (gastado = compras − devoluciones).
+  const summary = useMemo(() => {
+    const month = todayGT().slice(0, 7)
+    const z = () => ({ inn: 0, out: 0 })
+    const r = { month: z(), all: z() }
+    for (const m of movements) {
+      const g = kindOf(m).group
+      const add = (t: { inn: number; out: number }) => {
+        if (g === 'recargas') t.inn += m.amount
+        else if (g === 'compras') t.out += -m.amount
+        else if (g === 'devoluciones') t.out -= m.amount
+      }
+      add(r.all)
+      if (gtDate(m.created_at).slice(0, 7) === month) add(r.month)
+    }
+    return r
+  }, [movements])
+
   const chips: [Filter, string][] = own
     ? [['todos', 'Todos'], ['recargas', '💰 Recargas'], ['compras', '🛒 Compras'], ['devoluciones', '↩️ Devoluciones']]
     : [['todos', 'Todos'], ['recargas', '💰 Recargas'], ['compras', '🛒 Compras'], ['devoluciones', '↩️ Devoluciones'], ['quitado', '➖ Quitado']]
 
   return (
     <div className="mov-list">
+      {own && (
+        <div className="kpi-grid">
+          <div><span>Recargado este mes</span><strong style={{ color: '#25d366' }}>{money(summary.month.inn)}</strong></div>
+          <div><span>Gastado este mes</span><strong style={{ color: '#ff8f8f' }}>{money(Math.max(0, summary.month.out))}</strong></div>
+          <div><span>Total recargado</span><strong>{money(summary.all.inn)}</strong></div>
+          <div><span>Total gastado</span><strong>{money(Math.max(0, summary.all.out))}</strong></div>
+        </div>
+      )}
       {!own && <input className="search-input" aria-label="Buscar movimientos por nombre" placeholder="🔍 Buscar por nombre" value={term} onChange={e => { setTerm(e.target.value); setLimit(PAGE) }} />}
       <div className="chip-row" role="tablist" aria-label="Tipo de movimiento">
         {chips.map(([k, t]) => (
@@ -75,7 +101,7 @@ export function MovementsList({ movements, nameOf = () => '', isRes = () => fals
         <div key={g.day} className="mov-day">
           <div className="mov-day-head">
             <strong>{dayTitle(g.day)}</strong>
-            {!own && <span>{g.inn > 0 && <em style={{ color: '#25d366' }}>+{money(g.inn)} recargado</em>}{g.inn > 0 && g.out > 0 && ' · '}{g.out > 0 && <em style={{ color: '#ff8f8f' }}>{money(g.out)} gastado</em>}</span>}
+            {<span>{g.inn > 0 && <em style={{ color: '#25d366' }}>+{money(g.inn)} recargado</em>}{g.inn > 0 && g.out > 0 && ' · '}{g.out > 0 && <em style={{ color: '#ff8f8f' }}>{money(g.out)} gastado</em>}</span>}
           </div>
           {g.rows.map(m => {
             const k = kindOf(m)
