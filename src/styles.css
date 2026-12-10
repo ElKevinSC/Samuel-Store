@@ -325,3 +325,54 @@
 .mov-period select{flex:1;min-width:0}
 button.mov-day-head{width:100%;background:none;border:none;border-bottom:1px solid #1d3a55;color:inherit;cursor:pointer;text-align:left}
 .mov-day-head[aria-expanded=false]{border-bottom:none}
+
+/* Productos (admin): formulario por pasos y lista por juego. */
+#admin-panel .pt-card{display:flex;flex-direction:column;gap:16px}
+#admin-panel .pt-group-block{display:flex;flex-direction:column;gap:14px;padding:16px;border:1px solid #22324a;border-radius:14px;background:#0a1322}
+#admin-panel .pt-step{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#97a3b6}
+#admin-panel .pt-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+#admin-panel .pt-label{font-size:13px;color:#a9b6c8}
+#admin-panel .pt-label small{color:#7f8da2}
+#admin-panel .pt-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#admin-panel .pt-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#admin-panel .pt-segment{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:#060d18;border:1px solid #22324a}
+#admin-panel .pt-segment button{min-height:42px;border:0;border-radius:9px;background:transparent;color:#97a3b6;font-weight:600;font-size:15px}
+#admin-panel .pt-segment button.on{background:#1b2c42;color:#fff}
+#admin-panel .pt-chips,#admin-panel .pt-filters{display:flex;flex-wrap:wrap;gap:8px}
+#admin-panel .pt-chips button,#admin-panel .pt-filters button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #2b3b52;background:transparent;color:#b4c2d6;font-size:14px;font-weight:500}
+#admin-panel .pt-chips button.on{border-color:#00a3ff;background:rgba(0,163,255,.12);color:#7cc8ff;font-weight:700}
+#admin-panel .pt-filters button.on{background:#e8eef7;border-color:#e8eef7;color:#0b1220;font-weight:700}
+#admin-panel .pt-filters button.warn{border-color:#8a6510;background:rgba(255,176,32,.1);color:#ffb020;font-weight:600}
+#admin-panel .pt-filters button.warn.on{background:#ffb020;border-color:#ffb020;color:#1a1204}
+#admin-panel .pt-logo-row{display:flex;gap:12px;align-items:flex-end}
+#admin-panel .pt-logo-preview{width:64px;height:64px;flex-shrink:0;border-radius:14px;overflow:hidden;background:#13213a;border:1px solid #2b3b52;display:grid;place-items:center;font-weight:800;font-size:22px;color:#7cc8ff}
+#admin-panel .pt-logo-preview.small{width:44px;height:44px;border-radius:10px;font-size:17px}
+#admin-panel .pt-logo-preview img{width:100%;height:100%;object-fit:cover}
+#admin-panel .pt-hint{font-size:13px;color:#8d9ab0;margin:0}
+#admin-panel .pt-preview{display:flex;flex-direction:column;gap:10px}
+#admin-panel .pt-preview-card{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:#10151e;border:1px solid #252d3b}
+#admin-panel .pt-preview-card strong{display:block;font-size:16px}
+#admin-panel .pt-preview-card p{font-size:13px;color:#97a3b6;margin:2px 0 0}
+#admin-panel .pt-pill{font-size:12px;padding:4px 10px;border-radius:999px;background:#1b2c42;color:#b4c2d6;white-space:nowrap}
+#admin-panel .pt-save{width:100%;min-height:52px;font-size:16px}
+#admin-panel .pt-search{position:relative;display:block}
+#admin-panel .pt-search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#7f8da2;pointer-events:none}
+#admin-panel .pt-search input{width:100%;padding-left:40px}
+#admin-panel .pt-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#admin-panel .pt-list{display:flex;flex-direction:column;gap:10px}
+#admin-panel .pt-gcard{border:1px solid #22324a;border-radius:14px;background:#0a1322;overflow:hidden}
+#admin-panel .pt-ghead{width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;border:0;background:transparent;text-align:left;color:#97a3b6}
+#admin-panel .pt-ghead strong{display:block;font-size:16px;color:#f4f8ff}
+#admin-panel .pt-ghead small{display:block;font-size:13px;color:#97a3b6;margin-top:2px}
+#admin-panel .pt-contact-row{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-top:1px solid #1c2a3f;font-size:13px;color:#a9b6c8}
+#admin-panel .pt-contact-row select{width:auto;min-height:40px}
+#admin-panel .pt-item{padding:12px 14px;border-top:1px solid #1c2a3f}
+#admin-panel .pt-item-row{display:flex;align-items:center;gap:10px}
+#admin-panel .pt-item-name{font-size:15px}
+#admin-panel .pt-prices{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:13px;color:#a9b6c8}
+#admin-panel .pt-prices b{color:#f4f8ff;font-weight:600}
+#admin-panel .pt-gain{font-size:13px;margin:4px 0 0}
+#admin-panel .pt-nocost{margin-top:4px;padding:0;border:0;background:none;color:#ffb020;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:28px}
+#admin-panel .pt-edit{width:44px;height:44px;flex-shrink:0;display:grid;place-items:center;border-radius:12px;border:1px solid #2b3b52;background:transparent;color:#7cc8ff}
+#admin-panel .pt-edit:hover{border-color:#00a3ff;background:rgba(0,163,255,.1)}
+@media(max-width:420px){#admin-panel .pt-grid3{grid-template-columns:1fr 1fr}}
