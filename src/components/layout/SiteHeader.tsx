@@ -22,7 +22,7 @@ export function SiteHeader() {
         <button onClick={() => { setModal(user ? 'my_subs' : 'login'); setMenu(false) }}>Mis suscripciones</button>
         <a href="#ayuda" onClick={() => setMenu(false)}>Ayuda</a>
         <span className="nav-sep" aria-hidden="true" />
-        {isAdmin && <button className="nav-admin" onClick={() => { scrollTo('admin-panel'); setMenu(false) }}>Administrar</button>}
+        {isAdmin && <a className="nav-admin" href="#admin" onClick={() => { setMenu(false); window.scrollTo({ top: 0 }) }}>Administrar</a>}
         {isReseller && !isAdmin && <a href="#reseller-panel" onClick={() => setMenu(false)}>Mi negocio</a>}
         {!isReseller && !isAdmin && resellerApplicationStatus === 'pending' && (
           <button className="nav-minor" onClick={() => { showToast('Tu solicitud de revendedor está en revisión. Te avisaremos cuando la aprobemos.'); setMenu(false) }}>

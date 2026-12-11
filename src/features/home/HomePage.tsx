@@ -1,4 +1,5 @@
 // Página principal: arma las secciones. La lógica vive en cada sección.
+import { useEffect, useState } from 'react'
 import { StoreDialogs } from '@/components/StoreDialogs'
 import { CookieBanner, FloatingCartButton, FloatingWhatsApp, ToastMessage } from '@/components/layout/FloatingElements'
 import { HelpSection } from '@/components/layout/HelpSection'
@@ -14,17 +15,36 @@ import { useStore } from '@/store/StoreProvider'
 
 export function HomePage() {
   const { user, isAdmin, isReseller } = useStore()
+  // El panel de administración solo se abre desde "Administrar" (#admin) y reemplaza a la tienda.
+  const [adminView, setAdminView] = useState(false)
+  useEffect(() => {
+    const sync = () => setAdminView(window.location.hash === '#admin')
+    sync()
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [])
+  const showAdmin = isAdmin && adminView
   return (
     <div className="storefront">
       <SiteHeader />
       <main>
-        {user && !isAdmin && <ExpiryAlert />}
-        <HeroSection />
-        {user && !isReseller && !isAdmin && <CustomerExpiringSection />}
-        <CatalogSection />
-        <HelpSection />
-        {user && isReseller && !isAdmin && <ResellerPanel />}
-        {isAdmin && <AdminPanel />}
+        {showAdmin ? (
+          <>
+            <div className="wrap" style={{ paddingTop: 20 }}>
+              <a className="button secondary small" href="#inicio">← Volver a la tienda</a>
+            </div>
+            <AdminPanel />
+          </>
+        ) : (
+          <>
+            {user && !isAdmin && <ExpiryAlert />}
+            <HeroSection />
+            {user && !isReseller && !isAdmin && <CustomerExpiringSection />}
+            <CatalogSection />
+            <HelpSection />
+            {user && isReseller && !isAdmin && <ResellerPanel />}
+          </>
+        )}
       </main>
       <SiteFooter />
       <FloatingWhatsApp />
