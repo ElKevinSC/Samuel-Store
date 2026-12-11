@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeft, RefreshCw } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useStore } from '@/store/StoreProvider'
 import { CartPanel } from './CartPanel'
 import { CategoryGrid } from './CategoryGrid'
@@ -8,7 +8,7 @@ import { ProductGrid } from './ProductGrid'
 type Section = 'Videojuegos' | 'Streaming'
 
 export function CatalogSection() {
-  const { products, refreshProducts, refreshStock } = useStore()
+  const { products } = useStore()
   const [section, setSection] = useState<Section>('Videojuegos')
   const [selectedGame, setSelectedGame] = useState<string | null>(null)
 
@@ -30,13 +30,12 @@ export function CatalogSection() {
           <h2>{section}<span className="blue-text">.</span></h2>
         </div>
         {selectedGame && <button className="button secondary small" onClick={() => setSelectedGame(null)}><ArrowLeft size={16} /> Volver a juegos</button>}
-        <button className="button secondary small" aria-label="Actualizar catálogo" onClick={() => { void refreshProducts(); void refreshStock() }}><RefreshCw size={15} /></button>
         <CartPanel />
       </div>
 
-      <div style={{ display: 'flex', gap: 10, margin: '16px 0' }}>
+      <div className="catalog-tabs" role="tablist" aria-label="Sección del catálogo">
         {(['Videojuegos', 'Streaming'] as const).map(sec => (
-          <button key={sec} className={section === sec ? 'button' : 'button secondary'} onClick={() => { setSection(sec); setSelectedGame(null) }}>{sec}</button>
+          <button key={sec} type="button" role="tab" aria-selected={section === sec} className={section === sec ? 'on' : ''} onClick={() => { setSection(sec); setSelectedGame(null) }}>{sec}</button>
         ))}
       </div>
 

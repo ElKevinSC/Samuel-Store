@@ -1,7 +1,7 @@
 // Elementos fijos en pantalla: botón de WhatsApp, aviso flotante (toast),
 // botón del carrito y aviso de cookies.
 import { useEffect, useState } from 'react'
-import { ShoppingCart } from 'lucide-react'
+import { MessageCircle, ShoppingCart } from 'lucide-react'
 import { STORE_WHATSAPP } from '@/lib/whatsapp'
 import { useStore } from '@/store/StoreProvider'
 
@@ -15,9 +15,9 @@ export function FloatingWhatsApp() {
       target="_blank"
       rel="noreferrer"
       aria-label="Escríbenos por WhatsApp"
-      style={{ position: 'fixed', left: 16, bottom: 16, zIndex: 50, background: '#25d366', color: '#fff', fontWeight: 700, padding: '12px 18px', borderRadius: 999, boxShadow: '0 4px 14px rgba(0,0,0,.4)' }}
+      style={{ position: 'fixed', left: 14, bottom: 16, zIndex: 50, display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 44, background: '#25d366', color: '#06291a', fontSize: 14, fontWeight: 700, padding: '0 14px 0 11px', borderRadius: 999, boxShadow: '0 4px 14px rgba(0,0,0,.4)' }}
     >
-      WhatsApp
+      <MessageCircle size={18} aria-hidden="true" /> WhatsApp
     </a>
   )
 }

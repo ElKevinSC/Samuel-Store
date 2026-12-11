@@ -376,3 +376,17 @@ button.mov-day-head{width:100%;background:none;border:none;border-bottom:1px sol
 #admin-panel .pt-edit{width:44px;height:44px;flex-shrink:0;display:grid;place-items:center;border-radius:12px;border:1px solid #2b3b52;background:transparent;color:#7cc8ff}
 #admin-panel .pt-edit:hover{border-color:#00a3ff;background:rgba(0,163,255,.1)}
 @media(max-width:420px){#admin-panel .pt-grid3{grid-template-columns:1fr 1fr}}
+
+/* Menú: separador, opción discreta de revendedores y acceso de admin. */
+.navigation .nav-sep{display:none}
+.navigation .nav-minor{color:#8593a7;font-size:12px;gap:8px}
+.navigation .nav-admin{color:var(--primary);font-weight:700}
+.nav-tag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#1b2433;color:#a9b6c8}
+.nav-tag.wait{background:rgba(255,176,32,.14);color:#ffb020}
+@media(max-width:800px){.navigation .nav-sep{display:block;align-self:stretch;height:1px;background:#24324a}.navigation .nav-minor{font-size:14px}.navigation .nav-admin{font-size:15px}}
+
+/* Pestañas del catálogo a todo el ancho. */
+.catalog-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:16px 0;border-radius:12px;background:#0e141e;border:1px solid #1e2836;max-width:480px}
+.catalog-tabs button{min-height:44px;border:0;border-radius:9px;background:transparent;color:#97a3b6;font-size:15px;font-weight:600}
+.catalog-tabs button.on{background:var(--primary);color:#06101b;font-weight:700}
+@media(max-width:560px){.catalog-tabs{max-width:none}}
