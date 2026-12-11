@@ -28,8 +28,11 @@ export type StoreValue = {
   showToast: (text: string) => void
   modal: ModalName | null
   setModal: (m: ModalName | null) => void
+  askToSignIn: (reason?: string) => void
   // datos
   products: Product[]
+  /** false mientras llega el catálogo la primera vez. */
+  productsLoaded: boolean
   banks: Bank[]
   myOrders: Order[]
   stock: StockRow[]
@@ -82,6 +85,7 @@ export function StoreProvider({ supabase, children }: { supabase: Supabase; chil
   const [modal, setModal] = useState<ModalName | null>(null)
 
   const [products, setProducts] = useState<Product[]>([])
+  const [productsLoaded, setProductsLoaded] = useState(false)
   const [banks, setBanks] = useState<Bank[]>([])
   const [myOrders, setMyOrders] = useState<Order[]>([])
   const [stock, setStock] = useState<StockRow[]>([])
@@ -106,6 +110,7 @@ export function StoreProvider({ supabase, children }: { supabase: Supabase; chil
     const { data, error } = await q.fetchActiveProducts(supabase)
     if (error) setMessage(`No se pudo cargar el catálogo: ${error.message}`)
     if (data) setProducts(data)
+    setProductsLoaded(true)
   }
 
   async function refreshBanks() {
@@ -215,6 +220,12 @@ export function StoreProvider({ supabase, children }: { supabase: Supabase; chil
   const unitPrice = (p: Product) => Number(isReseller ? p.reseller_price : p.price)
   const cartTotal = cart.reduce((t, item) => t + unitPrice(item.product) * item.quantity, 0)
 
+  /** Abre el inicio de sesión explicando por qué, con opción de crear cuenta. */
+  function askToSignIn(reason = 'Inicia sesión o crea una cuenta gratis para comprar.') {
+    setMessage(reason)
+    setModal('login')
+  }
+
   function addToCart(p: Product) {
     setCart(current => {
       const found = current.find(item => item.product.id === p.id)
@@ -233,7 +244,7 @@ export function StoreProvider({ supabase, children }: { supabase: Supabase; chil
   }
 
   function openCheckout(initialMessage = '') {
-    if (!user) { setModal('login'); return }
+    if (!user) { askToSignIn(); return }
     setCheckoutSession(n => n + 1)
     setMessage(initialMessage)
     setModal('checkout')
@@ -244,8 +255,8 @@ export function StoreProvider({ supabase, children }: { supabase: Supabase; chil
   const value: StoreValue = {
     supabase,
     user, isAdmin, isReseller, resellerApplicationStatus, setResellerApplicationStatus,
-    loading, setLoading, message, setMessage, toast, showToast, modal, setModal,
-    products, banks, myOrders, stock, stockByKey, profiles, orders, allProducts, inventory,
+    loading, setLoading, message, setMessage, toast, showToast, modal, setModal, askToSignIn,
+    products, productsLoaded, banks, myOrders, stock, stockByKey, profiles, orders, allProducts, inventory,
     refreshProducts, refreshMyOrders, refreshAdmin, refreshStock,
     balance, refreshBalance,
     cart, unitPrice, cartTotal, addToCart, changeCartQuantity, clearCart: () => setCart([]),

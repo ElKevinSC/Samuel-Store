@@ -6,7 +6,7 @@ import { useStore } from '@/store/StoreProvider'
 const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
 
 export function SiteHeader() {
-  const { supabase, user, isAdmin, isReseller, balance, setModal, setMessage } = useStore()
+  const { supabase, user, isAdmin, isReseller, balance, setModal, setMessage, askToSignIn } = useStore()
   const [menu, setMenu] = useState(false)
 
   return (
@@ -18,8 +18,8 @@ export function SiteHeader() {
         <a className="active" href="#inicio" onClick={() => setMenu(false)}>Inicio</a>
         <a href="#catalogo" onClick={() => setMenu(false)}>Catálogo</a>
         <a href="#ayuda" onClick={() => setMenu(false)}>Ayuda</a>
-        <button onClick={() => { setModal(user ? 'my_orders' : 'login'); setMenu(false) }}>Mis pedidos</button>
-        <button onClick={() => { setModal(user ? 'my_subs' : 'login'); setMenu(false) }}>Mis suscripciones</button>
+        <button onClick={() => { if (user) setModal('my_orders'); else askToSignIn('Inicia sesión para ver tus pedidos.'); setMenu(false) }}>Mis pedidos</button>
+        <button onClick={() => { if (user) setModal('my_subs'); else askToSignIn('Inicia sesión para ver tus suscripciones.'); setMenu(false) }}>Mis suscripciones</button>
         {isReseller && !isAdmin && <a href="#reseller-panel" onClick={() => setMenu(false)}>Mi negocio</a>}
       </nav>
       <div className="account">

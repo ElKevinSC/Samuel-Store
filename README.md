@@ -1,4 +1,35 @@
-# Samuel Store — integración inicial con Supabase
+# Samuel Store
+
+Tienda de recargas de videojuegos y streaming. React 19 + TanStack Start (modo SPA) con Supabase.
+
+## Publicar en Cloudflare Pages (recomendado)
+
+La tienda es una página estática: todo habla directo con Supabase desde el navegador, sin código de servidor.
+
+1. En Cloudflare abre **Workers & Pages → Create → Pages → Connect to Git** y elige el repositorio `Samuel-Store`.
+2. Configuración de compilación:
+   - **Framework preset:** None
+   - **Build command:** `npm run build`
+   - **Build output directory:** `dist/client`
+   - **Production branch:** `main`
+3. En **Environment variables** (antes de la primera publicación) agrega, para *Production* y *Preview*:
+   - `VITE_SUPABASE_URL` = URL del proyecto Supabase.
+   - `VITE_SUPABASE_ANON_KEY` = publishable key (o anon key pública).
+   Se leen al compilar: si las cambias, vuelve a publicar.
+4. Publica. Cloudflare te da una dirección `*.pages.dev` para probar.
+5. En Supabase abre **Authentication → URL Configuration** y agrega en *Redirect URLs* la dirección `https://TU-PROYECTO.pages.dev/**` (y después tu dominio), para que funcionen los enlaces de confirmación y de recuperar contraseña.
+6. Cuando todo funcione, en el proyecto de Pages abre **Custom domains** y agrega `samuelstore.online`. Cambia el dominio solo cuando estés listo, porque deja de apuntar al sitio anterior.
+
+Detalles técnicos:
+- `npm run build` ejecuta `vite build` y copia `_shell.html` como `index.html` (`scripts/spa-index.mjs`). Cloudflare usa ese archivo para cualquier dirección de la tienda.
+- `public/_headers` agrega encabezados de seguridad y guarda en caché los archivos de `/assets`.
+- `.node-version` fija Node 22 para la compilación.
+- `wrangler.jsonc` sirve si prefieres publicar como **Worker** (Workers & Pages → Create → Import a repository). En ese caso pon las dos variables en *Settings → Build → Variables and secrets*, porque se necesitan al compilar. Pages ignora este archivo.
+- Copia `.env.example` como `.env` para probar en tu computadora. `.env` no se sube a GitHub.
+
+---
+
+## Integración con Supabase
 
 Esta versión conserva la tienda y su diseño y añade una primera integración real de autenticación y catálogo.
 
@@ -11,8 +42,8 @@ Esta versión conserva la tienda y su diseño y añade una primera integración 
 ## 1. Crear tablas y políticas
 En Supabase abre **SQL Editor → New query**, pega y ejecuta el archivo `Supabase/Migrations/202610220001_store_schema.sql`.
 
-## 2. Configurar variables en Netlify
-En el sitio de Netlify abre **Project configuration → Environment variables** y crea:
+## 2. Configurar variables (Cloudflare, Netlify o Vercel)
+En el panel de tu proveedor crea estas variables (en Cloudflare, ver la sección de arriba):
 - `VITE_SUPABASE_URL` = URL del proyecto Supabase.
 - `VITE_SUPABASE_ANON_KEY` = publishable key (o anon key pública antigua).
 
@@ -39,7 +70,7 @@ Ejecuta esto solo para tu propia cuenta. El formulario de registro nunca asigna 
 1. En Supabase abre **SQL Editor → New query**.
 2. Pega y ejecuta `Supabase/Migrations/202611190001_streaming_inventory.sql`.
    Es aditivo: no borra nada ni toca videojuegos, y se puede volver a ejecutar sin problema.
-3. Sube el código a GitHub; Netlify publica solo.
+3. Sube el código a GitHub; Cloudflare (o Netlify) publica solo.
 
 Si subes el código sin ejecutar el SQL, la tienda sigue funcionando como antes y la pestaña Inventario te recuerda ejecutarlo.
 
@@ -63,7 +94,7 @@ Si subes el código sin ejecutar el SQL, la tienda sigue funcionando como antes 
 - El historial de pedidos, pagos, carga de comprobantes, perfiles de revendedor y edición avanzada de productos no están implementados aún.
 - La imagen del producto se guarda como URL, no se carga archivo al almacenamiento.
 - El catálogo de demostración puede aparecer si las variables no están configuradas o si la consulta de Supabase falla; revisa el mensaje en la página.
-- La compilación de producción debe validarse en el despliegue de Netlify antes de considerar la tienda lista.
+- La compilación de producción debe validarse en la primera publicación (Cloudflare `*.pages.dev`) antes de cambiar el dominio.
 
 ## Despliegue
-Este es el código fuente del repositorio. Si Netlify ya está conectado a GitHub, sube los archivos del ZIP al repositorio y Netlify ejecutará `vite build` con publicación desde `dist/client`.
+Cloudflare Pages: ver la primera sección. Netlify y Vercel siguen funcionando con `netlify.toml` y `vercel.json` (publican desde `dist/client`).

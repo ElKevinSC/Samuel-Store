@@ -10,7 +10,7 @@ function Home() {
     return (
       <div className="storefront wrap" style={{ padding: 32 }}>
         <h1>Samuel Store</h1>
-        <p>Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en las variables de entorno de Netlify y vuelve a publicar.</p>
+        <p>Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en las variables de entorno de tu proyecto en Cloudflare y vuelve a publicar.</p>
       </div>
     )
   }

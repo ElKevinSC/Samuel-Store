@@ -1,0 +1,11 @@
+// Configuración para publicar la tienda como Cloudflare Worker con archivos
+// estáticos. Si usas Cloudflare Pages no hace falta: Pages ignora este archivo
+// (lo avisa en el registro de compilación) y usa los valores de su panel.
+{
+  "name": "samuel-store",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist/client",
+    "not_found_handling": "single-page-application"
+  }
+}

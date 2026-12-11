@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.output/
+.vinxi/
+.tanstack/
+.wrangler/
+.netlify/
+.vercel/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store

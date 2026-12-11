@@ -1,3 +1,4 @@
+import { ShoppingCart } from 'lucide-react'
 import { money } from '@/data/catalog'
 import { useStore } from '@/store/StoreProvider'
 import { stockProblem } from './cart-rules'
@@ -14,31 +15,33 @@ export function CartPanel() {
   }
 
   return (
-    <div className="admin-form" style={{ marginTop: 20, padding: 16, border: '1px solid #00a3ff', borderRadius: 12 }}>
-      <h3>🛒 Mi carrito ({cart.length} paquetes)</h3>
+    <div className="cart-panel">
+      <h3 className="cart-title"><ShoppingCart size={18} aria-hidden="true" /> Mi carrito <span>({cart.length} {cart.length === 1 ? 'paquete' : 'paquetes'})</span></h3>
 
       {cart.map(item => (
-        <div key={item.product.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid #333' }}>
+        <div key={item.product.id} className="cart-line">
           <div>
             <strong>{item.product.detail || item.product.name}</strong>
             <p>{money(unitPrice(item.product) * item.quantity)}</p>
           </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <button className="button small" onClick={() => changeCartQuantity(item.product.id, item.quantity - 1)}>−</button>
-            <span>{item.quantity}</span>
-            <button className="button small" onClick={() => increase(item.product.id, item.quantity)}>+</button>
+          <div className="cart-qty">
+            <button aria-label="Quitar uno" onClick={() => changeCartQuantity(item.product.id, item.quantity - 1)}>−</button>
+            <span aria-live="polite">{item.quantity}</span>
+            <button aria-label="Agregar uno" onClick={() => increase(item.product.id, item.quantity)}>+</button>
           </div>
         </div>
       ))}
 
-      <h3>Total: {money(cartTotal)}</h3>
+      <div className="cart-total"><span>Total</span><strong>{money(cartTotal)}</strong></div>
 
-      <button className="button" onClick={() => openCheckout('El carrito está listo.')}>
-        Continuar al pago
-      </button>
-      <button className="button secondary small" style={{ marginLeft: 8 }} onClick={clearCart}>
-        Vaciar carrito
-      </button>
+      <div className="cart-actions">
+        <button className="button" onClick={() => openCheckout('El carrito está listo.')}>
+          Continuar al pago
+        </button>
+        <button className="button secondary small" onClick={clearCart}>
+          Vaciar carrito
+        </button>
+      </div>
     </div>
   )
 }

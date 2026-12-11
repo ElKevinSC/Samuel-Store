@@ -7,11 +7,11 @@ import { cartConflict, stockProblem } from './cart-rules'
 
 /** Paquetes del juego o plataforma seleccionada. */
 export function ProductGrid({ items }: { items: Product[] }) {
-  const { user, cart, unitPrice, addToCart, showToast, setModal, stockByKey } = useStore()
+  const { user, cart, unitPrice, addToCart, showToast, askToSignIn, stockByKey } = useStore()
 
   function tryAdd(p: Product) {
     if (!user) {
-      setModal('login')
+      askToSignIn('Inicia sesión o crea una cuenta gratis para agregar productos al carrito.')
       return
     }
     const problem = cartConflict(cart, p) ?? stockProblem(cart, p, stockByKey)
@@ -25,7 +25,7 @@ export function ProductGrid({ items }: { items: Product[] }) {
   return (
     <div className="product-grid">
       {items.length === 0 ? (
-        <p>No hay paquetes para este juego.</p>
+        <p className="empty-note">No hay paquetes disponibles por ahora.</p>
       ) : (
         items.map(p => {
           const badge = stockBadge(stockForProduct(stockByKey, p))
@@ -35,14 +35,14 @@ export function ProductGrid({ items }: { items: Product[] }) {
               <div className="product-info">
                 <h3>{p.detail || p.name}</h3>
                 {p.plan && !(p.detail || p.name).toLowerCase().includes(p.plan.toLowerCase()) && <p className="plan-tag">Plan {p.plan}</p>}
-                {badge && <p style={{ fontSize: 12, color: badge.color, margin: '2px 0 6px' }}>{badge.text}</p>}
+                {badge && <p className="stock-badge" style={{ color: badge.color }}>{badge.text}</p>}
                 <div className="price-row">
                   <div>
                     <span className="price-caption">Precio</span>
                     <strong>{money(unitPrice(p))}</strong>
                   </div>
-                  <button className="button small" disabled={soldOut} style={soldOut ? { opacity: 0.45 } : undefined} onClick={() => tryAdd(p)}>
-                    <ShoppingCart size={18} aria-label="Agregar al carrito" />
+                  <button className="button small add-button" disabled={soldOut} aria-label={soldOut ? 'Agotado' : `Agregar ${p.detail || p.name} al carrito`} onClick={() => tryAdd(p)}>
+                    <ShoppingCart size={16} aria-hidden="true" /> <span>{soldOut ? 'Agotado' : 'Agregar'}</span>
                   </button>
                 </div>
               </div>

@@ -3,6 +3,17 @@ import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/di
 import { useStore } from '@/store/StoreProvider'
 import type { AuthDraft } from './useAuthDraft'
 
+/** Mensajes de Supabase más comunes, en español. */
+function friendlyAuthError(message: string): string {
+  const m = message.toLowerCase()
+  if (m.includes('invalid login credentials')) return 'Correo o contraseña incorrectos.'
+  if (m.includes('email not confirmed')) return 'Confirma tu correo con el enlace que te enviamos y vuelve a intentar.'
+  if (m.includes('already registered')) return 'Ese correo ya tiene cuenta. Inicia sesión o recupera tu contraseña.'
+  if (m.includes('password should be at least')) return 'La contraseña debe tener al menos 6 caracteres.'
+  if (m.includes('rate limit') || m.includes('too many')) return 'Demasiados intentos. Espera un momento y vuelve a intentar.'
+  return message
+}
+
 export function LoginRegisterDialog({ auth }: { auth: AuthDraft }) {
   const { supabase, modal, setModal, loading, setLoading, message, setMessage } = useStore()
   const isLogin = modal === 'login'
@@ -16,10 +27,10 @@ export function LoginRegisterDialog({ auth }: { auth: AuthDraft }) {
         password: auth.password,
         options: { data: { full_name: auth.fullName.trim() } },
       })
-      setMessage(error ? error.message : 'Cuenta creada. Revisa tu correo para confirmar si se solicita.')
+      setMessage(error ? friendlyAuthError(error.message) : 'Cuenta creada. Revisa tu correo para confirmar si se solicita.')
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email: auth.email.trim(), password: auth.password })
-      if (error) setMessage(error.message)
+      if (error) setMessage(friendlyAuthError(error.message))
       else {
         setModal(null)
         auth.setPassword('')
@@ -28,17 +39,31 @@ export function LoginRegisterDialog({ auth }: { auth: AuthDraft }) {
     setLoading(false)
   }
 
+  // Cambiar entre entrar y registrarse conserva el aviso (por ejemplo, "inicia sesión para comprar").
+  const switchTo = (next: 'login' | 'register') => setModal(next)
+
   return (
     <>
-      <DialogHeader><DialogTitle>{isLogin ? 'Iniciar sesión' : 'Registrarse'}</DialogTitle></DialogHeader>
-      <div className="auth-form">
-        {!isLogin && <label>Nombre completo<input value={auth.fullName} onChange={e => auth.setFullName(e.target.value)} /></label>}
-        <label>Correo<input type="email" value={auth.email} onChange={e => auth.setEmail(e.target.value)} /></label>
-        <label>Contraseña<input type="password" value={auth.password} onChange={e => auth.setPassword(e.target.value)} /></label>
-        <button className="button" disabled={loading} onClick={() => { void submitAuth() }}>{loading ? 'Procesando...' : isLogin ? 'Entrar' : 'Crear cuenta'}</button>
-        {isLogin && <button type="button" onClick={() => { setMessage(''); setModal('forgot') }} style={{ textDecoration: 'underline', fontSize: 13 }}>¿Olvidaste tu contraseña?</button>}
-        {message && <p role="status">{message}</p>}
-      </div>
+      <DialogHeader>
+        <DialogTitle>{isLogin ? 'Iniciar sesión' : 'Crear cuenta'}</DialogTitle>
+        <DialogDescription>
+          {isLogin ? 'Entra con tu correo para comprar y ver tus pedidos.' : 'Regístrate gratis para comprar recargas y streaming.'}
+        </DialogDescription>
+      </DialogHeader>
+      <form className="auth-form" onSubmit={e => { e.preventDefault(); void submitAuth() }}>
+        {message && <p className="auth-notice" role="status">{message}</p>}
+        {!isLogin && <label>Nombre completo<input autoComplete="name" value={auth.fullName} onChange={e => auth.setFullName(e.target.value)} /></label>}
+        <label>Correo<input type="email" autoComplete="email" required value={auth.email} onChange={e => auth.setEmail(e.target.value)} /></label>
+        <label>Contraseña<input type="password" autoComplete={isLogin ? 'current-password' : 'new-password'} required value={auth.password} onChange={e => auth.setPassword(e.target.value)} /></label>
+        <button type="submit" className="button" disabled={loading}>{loading ? 'Procesando...' : isLogin ? 'Entrar' : 'Crear cuenta'}</button>
+        {isLogin && <button type="button" className="auth-link" onClick={() => { setMessage(''); setModal('forgot') }}>¿Olvidaste tu contraseña?</button>}
+        <p className="auth-switch">
+          {isLogin ? '¿No tienes cuenta?' : '¿Ya tienes cuenta?'}{' '}
+          <button type="button" className="auth-link" onClick={() => switchTo(isLogin ? 'register' : 'login')}>
+            {isLogin ? 'Crear cuenta gratis' : 'Iniciar sesión'}
+          </button>
+        </p>
+      </form>
     </>
   )
 }
